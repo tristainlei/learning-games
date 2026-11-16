@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>童言童語思考抽卡機 ✨ 親子閒聊遊戲</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js for cheerful sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Noto Sans TC & Fredoka for playful rounded look -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+      background-color: #FFFDF7;
+      background-image:
+        radial-gradient(#FFE599 2px, transparent 2px),
+        radial-gradient(#FFD1DC 2px, #FFFDF7 2px);
+      background-size: 40px 40px;
+      background-position: 0 0, 20px 20px;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* 3D Card Flip Mechanics */
+    .perspective-1000 {
+      perspective: 1200px;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-style: preserve-3d;
+    }
+
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 2rem;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* Tactile 3D Button Styling */
+    .btn-bubbly {
+      transition: all 0.15s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+    }
+    .btn-bubbly:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+    }
+
+    /* Floating animation for decorative icons */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(4deg); }
+    }
+    .animate-float {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+
+    /* Custom Scrollbar for category pills */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between text-slate-800 pb-8">
+
+  <!-- Top Header & Controls -->
+  <header class="w-full max-w-2xl px-4 pt-5 pb-2 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-11 h-11 rounded-2xl bg-amber-400 border-4 border-white shadow-md flex items-center justify-center text-2xl animate-float">
+        🎲
+      </div>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-black tracking-tight text-slate-800 leading-tight">
+          童言童語抽卡機
+        </h1>
+        <p class="text-xs sm:text-sm font-medium text-amber-700">
+          沒有標準答案 • 邊想邊說真好玩！
+        </p>
+      </div>
+    </div>
+
+      <!-- Progress Counter Badge & Reset Button -->
+      <div class="flex items-center gap-1.5 bg-white border-2 border-sky-200 shadow-sm rounded-2xl pl-3 pr-1.5 py-1">
+        <div class="text-xs sm:text-sm font-bold text-sky-700 flex items-center gap-1">
+          <span>⭐ 已聊</span>
+          <span id="drawnCount" class="text-base font-black text-sky-600">0</span>
+          <span>/ <span id="totalCount">50</span></span>
+        </div>
+        <button onclick="resetProgress()" title="重置已聊紀錄" aria-label="重置已聊紀錄"
+          class="ml-1 w-7 h-7 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-700 flex items-center justify-center text-xs font-black active:scale-90 transition cursor-pointer">
+          🔄
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Category Filter Pills (2 Rows Grid) -->
+  <nav class="w-full max-w-2xl px-4 py-2">
+    <div id="categoryBar" class="grid grid-cols-3 gap-2 py-1">
+      <!-- Populated by JS -->
+    </div>
+  </nav>
+
+  <!-- Main Interactive Card Stage -->
+  <main class="w-full max-w-md px-4 my-auto flex flex-col items-center justify-center flex-1 py-2">
+    <div class="w-full aspect-[4/4.6] max-h-[440px] perspective-1000 relative">
+      <div id="cardInner" class="card-inner cursor-pointer" onclick="handleCardClick()">
+
+        <!-- FRONT OF CARD (Mystery Deck) -->
+        <div class="card-face bg-gradient-to-br from-amber-300 via-orange-300 to-rose-300 p-3 shadow-xl border-4 border-white flex flex-col items-center justify-center text-center">
+          <div class="w-full h-full rounded-[1.5rem] border-4 border-dashed border-white/80 bg-white/20 backdrop-blur-xs flex flex-col items-center justify-center p-6 relative overflow-hidden">
+            <!-- Decorative corner stars -->
+            <span class="absolute top-4 left-4 text-2xl opacity-80">✨</span>
+            <span class="absolute top-4 right-4 text-2xl opacity-80">🌈</span>
+            <span class="absolute bottom-4 left-4 text-2xl opacity-80">🎈</span>
+            <span class="absolute bottom-4 right-4 text-2xl opacity-80">🚀</span>
+
+            <div class="w-24 h-24 rounded-full bg-white shadow-lg flex items-center justify-center text-5xl mb-5 animate-bounce">
+              🎁
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white drop-shadow-sm mb-2">
+              準備好抽一張嗎？
+            </h2>
+            <p class="text-white/95 font-bold text-sm sm:text-base bg-black/10 px-4 py-1.5 rounded-full">
+              點擊卡片或下方按鈕抽題（共 50 題）！
+            </p>
+          </div>
+        </div>
+
+        <!-- BACK OF CARD (Question Display) -->
+        <div id="cardBackFace" class="card-face card-back bg-white p-3 shadow-xl border-4 border-sky-300 flex flex-col justify-between">
+          <div id="cardBackInner" class="w-full h-full rounded-[1.5rem] bg-sky-50/70 p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden">
+            <!-- Top Row: Category Badge & Question Number -->
+            <div class="flex items-center justify-between">
+              <span id="qCategoryBadge" class="px-3 py-1 rounded-full text-xs sm:text-sm font-black bg-sky-200 text-sky-900 flex items-center gap-1.5 shadow-2xs">
+                <span id="qCategoryEmoji">🚀</span>
+                <span id="qCategoryName">天馬行空</span>
+              </span>
+              <span id="qNumberBadge" class="text-xs sm:text-sm font-black text-slate-400 bg-white/80 px-2.5 py-1 rounded-full">
+                #01
+              </span>
+            </div>
+
+            <!-- Center: Emoji & Question Text -->
+            <div class="my-auto py-3 flex flex-col items-center text-center">
+              <div id="qBigEmoji" class="text-5xl sm:text-6xl mb-3 drop-shadow-xs animate-float">
+                🐶
+              </div>
+              <p id="qText" class="text-lg sm:text-xl font-black text-slate-800 leading-relaxed tracking-wide">
+                題目載入中...
+              </p>
+            </div>
+
+            <!-- Bottom Hint -->
+            <div class="text-center">
+              <span class="inline-block text-xs font-bold text-slate-500 bg-white/80 px-3.5 py-1 rounded-full shadow-2xs">
+                💡 先說「我覺得⋯」，沒有標準答案喔！
+              </span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Primary Action Button -->
+    <div class="mt-5 w-full flex justify-center">
+      <button onclick="drawNextCard()"
+        class="btn-bubbly w-full max-w-xs py-3.5 px-6 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-white font-black text-lg sm:text-xl border-4 border-white flex items-center justify-center gap-2 cursor-pointer">
+        <span>✨</span>
+        <span id="drawBtnText">抽一張題目卡</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Collapsible Parent Guide: Dynamic Follow-Up Trilogy (專屬追問三部曲) -->
+  <section class="w-full max-w-2xl px-4 mt-2">
+    <div class="bg-white rounded-3xl border-4 border-emerald-200 shadow-md overflow-hidden transition-all">
+      <!-- Header Bar -->
+      <button onclick="toggleFollowUpDrawer()"
+        class="w-full px-5 py-3 bg-emerald-50 hover:bg-emerald-100/80 flex items-center justify-between text-left transition">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">🌱</span>
+          <div>
+            <h3 class="font-black text-emerald-900 text-sm sm:text-base flex items-center gap-2">
+              <span>本題專屬：追問三部曲提示</span>
+              <span id="followUpCardTag" class="text-xs px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-800">請先抽卡</span>
+            </h3>
+            <p class="text-xs text-emerald-700 font-medium">
+              孩子講完第一句後，依這張卡片的內容試試這三句話把思考挖深！
+            </p>
+          </div>
+        </div>
+        <span id="drawerArrow" class="text-emerald-700 font-black text-lg transform transition-transform duration-300">
+          ▼
+        </span>
+      </button>
+
+      <!-- Expandable Content -->
+      <div id="followUpContent" class="p-4 sm:p-5 bg-white grid grid-cols-1 sm:grid-cols-3 gap-3 border-t-2 border-emerald-100">
+        <!-- Step 1 -->
+        <div class="rounded-2xl bg-amber-50 border-2 border-amber-200 p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-6 h-6 rounded-full bg-amber-400 text-white font-black text-xs flex items-center justify-center">1</span>
+              <h4 class="font-black text-amber-900 text-base">「為什麼呢？」</h4>
+            </div>
+            <p class="text-[11px] text-amber-700/80 font-medium mb-1.5">
+              探索背後的動機與理由
+            </p>
+          </div>
+          <div id="tipWhy" class="mt-1 pt-2 border-t border-amber-200/70 text-xs font-bold text-amber-900 leading-relaxed">
+            💬 抽出一張卡片後，這裡會出現針對該題目的專屬追問喔！
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="rounded-2xl bg-sky-50 border-2 border-sky-200 p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-6 h-6 rounded-full bg-sky-400 text-white font-black text-xs flex items-center justify-center">2</span>
+              <h4 class="font-black text-sky-900 text-base">「如果⋯怎麼辦？」</h4>
+            </div>
+            <p class="text-[11px] text-sky-700/80 font-medium mb-1.5">
+              加入新變數，練習修正想法
+            </p>
+          </div>
+          <div id="tipWhatIf" class="mt-1 pt-2 border-t border-sky-200/70 text-xs font-bold text-sky-900 leading-relaxed">
+            💬 丟出一個小挑戰，陪孩子一起想想遇到困難怎麼解決！
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="rounded-2xl bg-rose-50 border-2 border-rose-200 p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-6 h-6 rounded-full bg-rose-400 text-white font-black text-xs flex items-center justify-center">3</span>
+              <h4 class="font-black text-rose-900 text-base">「還有別的方法嗎？」</h4>
+            </div>
+            <p class="text-[11px] text-rose-700/80 font-medium mb-1.5">
+              發散思考，尋找第二種可能
+            </p>
+          </div>
+          <div id="tipElse" class="mt-1 pt-2 border-t border-rose-200/70 text-xs font-bold text-rose-900 leading-relaxed">
+            💬 鼓勵孩子跳出框架，發現同一個問題有好多種玩法！
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Custom Toast Notification (No alert() used) -->
+  <div id="toastMsg" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-5 py-2.5 rounded-full text-sm font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    提示訊息
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 50 道小一至小三年級「沒有標準答案」題庫（含每題專屬追問三部曲）
+    // ==========================================
+    const QUESTIONS = [
+      // 一、天馬行空假設題 (10題)
+      {
+        id: 1, cat: 'imagine', emoji: '🐶',
+        text: '如果一覺醒來，全世界的動物都會講人類的話，你最想先跟哪一種動物聊天？聊什麼？',
+        tips: {
+          why: '💬「為什麼特別想找牠聊？你覺得牠平常都在想什麼？」',
+          whatIf: '💬「如果牠反而一直跟你抱怨人類做的事，你會怎麼回答牠？」',
+          else: '💬「除了用講話的，還有別的方法可以跟動物變成好朋友嗎？」'
+        }
+      },
+      {
+        id: 2, cat: 'imagine', emoji: '🧥',
+        text: '如果你今天獲得一個「隱形斗篷」，但只能用一小時，你會去做什麼事？',
+        tips: {
+          why: '💬「為什麼想把這寶貴的一小時用在這裡？」',
+          whatIf: '💬「如果用到一半斗篷突然失效、大家突然看見你了，怎麼辦？」',
+          else: '💬「如果這件斗篷不能用來躲起來，還能拿來幫助誰呢？」'
+        }
+      },
+      {
+        id: 3, cat: 'imagine', emoji: '🍕',
+        text: '如果天空突然開始下起「食物雨」，你希望下什麼？這會給大家帶來什麼麻煩？',
+        tips: {
+          why: '💬「為什麼選這種食物？它掉下來的時候會不會砸痛人？」',
+          whatIf: '💬「如果連續下一個禮拜都沒有停，馬路跟屋頂會變成什麼樣子？」',
+          else: '💬「我們可以怎麼把這些多出來的食物變成好玩或有用的東西？」'
+        }
+      },
+      {
+        id: 4, cat: 'imagine', emoji: '🐜',
+        text: '如果你變成一隻螞蟻那麼小，你覺得家裡哪一個地方會變成最可怕的探險區？',
+        tips: {
+          why: '💬「那個地方變大之後，哪個東西看起來最像大怪獸？」',
+          whatIf: '💬「如果這時候掃地機器人突然開過來了，你要躲去哪裡？」',
+          else: '💬「變小之後，家裡哪裡反而會變成超好玩的遊樂場？」'
+        }
+      },
+      {
+        id: 5, cat: 'imagine', emoji: '💡',
+        text: '如果每個人的頭上都會顯示一個「心情顏色燈」，你覺得這樣好不好？為什麼？',
+        tips: {
+          why: '💬「你覺得什麼顏色代表生氣？為什麼喜歡或不喜歡被大家看到？」',
+          whatIf: '💬「如果你其實很生氣，但不想讓別人發現，該怎麼辦？」',
+          else: '💬「除了頭上的燈，還有什麼方法可以讓人知道你現在需要安慰？」'
+        }
+      },
+      {
+        id: 6, cat: 'imagine', emoji: '🦄',
+        text: '如果你可以把兩種動物合體變成一種新寵物，你想把哪兩種合在一起？牠會有什麼超能力？',
+        tips: {
+          why: '💬「為什麼挑這兩種動物？牠要吃什麼食物才會長大？」',
+          whatIf: '💬「如果牠的超能力在家裡失控了（例如一直噴水或亂飛），怎麼辦？」',
+          else: '💬「除了養在家裡，這隻新動物還可以去哪裡當超級英雄？」'
+        }
+      },
+      {
+        id: 7, cat: 'imagine', emoji: '☁️',
+        text: '如果天上的雲朵其實是可以吃的棉花糖，你覺得不同形狀的雲吃起來是什麼口味？',
+        tips: {
+          why: '💬「為什麼烏雲會是那個味道？那彩虹吃起來又是什麼感覺？」',
+          whatIf: '💬「如果大家都飛上去偷吃雲朵，天空沒有雲了會發生什麼事？」',
+          else: '💬「除了拿來吃，你還想用軟綿綿的雲朵來做什麼東西？」'
+        }
+      },
+      {
+        id: 8, cat: 'imagine', emoji: '🪞',
+        text: '如果鏡子裡的「另一個你」突然走出鏡子跟你交換生活一天，他會遇到什麼麻煩？',
+        tips: {
+          why: '💬「為什麼這件事會讓他覺得很困惑？他最不習慣你家的什麼？」',
+          whatIf: '💬「如果到晚上他覺得太好玩了，不想回鏡子裡了，怎麼辦？」',
+          else: '💬「你會給他哪三個秘密提示，幫他順利假裝成你？」'
+        }
+      },
+      {
+        id: 9, cat: 'imagine', emoji: '🦖',
+        text: '假如恐龍沒有滅絕，現在還跟人類一起住在城市裡，我們的生活會變成什麼樣子？',
+        tips: {
+          why: '💬「你覺得哪一種恐龍最適合當交通工具或幫忙蓋房子？」',
+          whatIf: '💬「如果暴龍突然在學校操場打噴嚏，大家要怎麼應變？」',
+          else: '💬「人類要怎麼設計城市，才能讓恐龍跟我們和平相處？」'
+        }
+      },
+      {
+        id: 10, cat: 'imagine', emoji: '🎨',
+        text: '如果世界上所有的顏色突然被怪獸吃掉了，只剩下一種顏色，你希望留下哪一種？',
+        tips: {
+          why: '💬「為什麼留下這個顏色？看到這個顏色會讓你想到什麼？」',
+          whatIf: '💬「如果連紅綠燈跟食物都變成同一個顏色，生活會發生什麼趣事？」',
+          else: '💬「我們要用什麼方法，才能把被吃掉的其他顏色找回來？」'
+        }
+      },
+
+      // 二、規則與角色扮演題 (10題)
+      {
+        id: 11, cat: 'rules', emoji: '🏫',
+        text: '如果今天讓你當一天的「小學校長」，你會立刻改掉學校的哪一條規定？為什麼？',
+        tips: {
+          why: '💬「為什麼這條規定讓你覺得不方便或不好玩？」',
+          whatIf: '💬「如果改掉之後，有同學因此受傷或上課吵鬧，校長要怎麼處理？」',
+          else: '💬「除了直接取消，有沒有折衷一點的新規定可以代替？」'
+        }
+      },
+      {
+        id: 12, cat: 'rules', emoji: '👨‍👩‍👧',
+        text: '如果今天換你當爸爸或媽媽，你要照顧現在的你，你會怎麼安排今天的時間？',
+        tips: {
+          why: '💬「為什麼這樣安排？你覺得當大人最花力氣的是哪一件事？」',
+          whatIf: '💬「如果『小孩版的你』一直賴床或不想洗澡，『大人版的你』會怎麼勸他？」',
+          else: '💬「有沒有什麼好玩的方法，不用催促就能讓小孩乖乖完成事情？」'
+        }
+      },
+      {
+        id: 13, cat: 'rules', emoji: '📅',
+        text: '如果一個禮拜只要上三天學，多出來的四天，你覺得大家應該用來做什麼？',
+        tips: {
+          why: '💬「為什麼想做這些事？這樣會不會學不完課本裡的東西？」',
+          whatIf: '💬「如果爸爸媽媽那四天還是要上班，小朋友自己在家怎麼辦？」',
+          else: '💬「除了在家裡玩，這四天還可以去哪裡學到學校沒教的本領？」'
+        }
+      },
+      {
+        id: 14, cat: 'rules', emoji: '📜',
+        text: '如果你要為全家人訂一條「新的家規」，爸爸媽媽也必須遵守，你會訂什麼？',
+        tips: {
+          why: '💬「為什麼想訂這條規定？你覺得家裡現在最需要改進什麼？」',
+          whatIf: '💬「如果爸爸媽媽不小心忘記遵守這條家規，要接受什麼可愛的處罰？」',
+          else: '💬「怎麼做才能讓全家人開開心心、不用提醒就做到這條家規？」'
+        }
+      },
+      {
+        id: 15, cat: 'rules', emoji: '🧸',
+        text: '如果商店裡不能用「錢」買東西，你覺得大家可以用什麼東西來交換？',
+        tips: {
+          why: '💬「為什麼這個東西很有價值？那要多少個才能換到一個玩具？」',
+          whatIf: '💬「如果老闆不喜歡你拿來交換的東西，你們要怎麼談判？」',
+          else: '💬「除了拿東西換，能不能用『幫忙做一件事』來買東西呢？」'
+        }
+      },
+      {
+        id: 16, cat: 'rules', emoji: '🎉',
+        text: '如果玩具在半夜會自己開派對，你覺得你的玩具們會聚在一起抱怨什麼？',
+        tips: {
+          why: '💬「哪一隻玩具講話最大聲？牠為什麼覺得很委屈？」',
+          whatIf: '💬「如果它們決定半夜偷偷把你的作業藏起來抗議，你會怎麼安撫它們？」',
+          else: '💬「你平常可以怎麼照顧玩具，讓它們在派對上一直誇獎你？」'
+        }
+      },
+      {
+        id: 17, cat: 'rules', emoji: '🚦',
+        text: '假如你是城市裡的交通部長，要重新設計「斑馬線和紅綠燈」，你會怎麼讓過馬路更安全又有趣？',
+        tips: {
+          why: '💬「為什麼這樣設計能讓開車的人和走路的小朋友都注意到？」',
+          whatIf: '💬「如果遇到趕時間的大人想闖紅燈，你的設計會怎麼阻止他？」',
+          else: '💬「除了燈光和聲音，馬路上還可以畫什麼圖案來提醒大家？」'
+        }
+      },
+      {
+        id: 18, cat: 'rules', emoji: '🏝️',
+        text: '如果你和全班同學流落到一座無人島，大家推選你當小島長，你第一件事會指派誰做什麼？',
+        tips: {
+          why: '💬「為什麼找那位同學做這件事？他平常有什麼特別的優點？」',
+          whatIf: '💬「如果晚上大家開始想家、肚子又餓，小島長要怎麼安撫大家？」',
+          else: '💬「我們可以利用島上的樹葉、石頭和海水做出什麼求救訊號？」'
+        }
+      },
+      {
+        id: 19, cat: 'rules', emoji: '👑',
+        text: '如果你當上「睡覺王國」的國王，你可以規定幾點睡覺、幾點起床，你會怎麼規定？',
+        tips: {
+          why: '💬「為什麼選這個時間？這樣大家白天上課或上班會有精神嗎？」',
+          whatIf: '💬「如果有人半夜偷偷躲在被窩裡不睡覺，王國的衛兵會怎麼做？」',
+          else: '💬「有什麼睡前儀式可以讓王國裡每個人都秒睡、還能做美夢？」'
+        }
+      },
+      {
+        id: 20, cat: 'rules', emoji: '📚',
+        text: '如果由你來幫老師設計「週末作業」，你會出什麼題目讓全班同學都搶著寫？',
+        tips: {
+          why: '💬「這個作業能讓同學學到什麼？為什麼大家會覺得很好玩？」',
+          whatIf: '💬「如果有同學說這個作業太難、不知道怎麼開始，你會怎麼幫他？」',
+          else: '💬「除了寫在紙上，作業還可以用拍影片、畫畫或做模型來交嗎？」'
+        }
+      },
+
+      // 三、趣味兩難選擇題 (10題)
+      {
+        id: 21, cat: 'choice', emoji: '😴',
+        text: '你比較想要「永遠不用睡覺都不會累」，還是「永遠不用吃飯都不會餓」？為什麼？',
+        tips: {
+          why: '💬「省下來的這些時間，你最想拿來做什麼事？」',
+          whatIf: '💬「如果選了不用吃飯，以後看到超香的蛋糕或炸雞也不能吃，會不會覺得可惜？」',
+          else: '💬「如果兩個只能各選一半（例如每天只睡一小時或只吃一餐），你會怎麼配？」'
+        }
+      },
+      {
+        id: 22, cat: 'choice', emoji: '🦅',
+        text: '如果只能選一種超能力，你想選「聽得懂動物說話」，還是「會飛」？',
+        tips: {
+          why: '💬「擁有這個超能力後，你第一個最想去的地方或最想做的事是什麼？」',
+          whatIf: '💬「如果會飛但飛太高會很冷、或是動物太吵一直講話，怎麼解決？」',
+          else: '💬「你會把這個超能力保密，還是告訴好朋友一起用？」'
+        }
+      },
+      {
+        id: 23, cat: 'choice', emoji: '🧠',
+        text: '你比較想當「全世界最聰明但沒有朋友的人」，還是「很普通但有超多好朋友的人」？',
+        tips: {
+          why: '💬「為什麼這樣選？你覺得好朋友最重要的一件事是什麼？」',
+          whatIf: '💬「如果你是全世界最聰明的人，你能不能用聰明的腦袋研究出交朋友的方法？」',
+          else: '💬「普通人如果遇到超難的問題，可以怎麼跟好朋友一起想辦法？」'
+        }
+      },
+      {
+        id: 24, cat: 'choice', emoji: '⏳',
+        text: '如果有一台時光機，你比較想去「100 年後的未來」看看，還是回到「爸爸媽媽小時候」？',
+        tips: {
+          why: '💬「你最想在那裡看到什麼畫面？會不會想跟那時候的人說一句話？」',
+          whatIf: '💬「如果時光機只能帶一件現在的東西過去當禮物，你會帶什麼？」',
+          else: '💬「除了這兩個時間，你還想去恐龍時代或自己長大後看看嗎？」'
+        }
+      },
+      {
+        id: 25, cat: 'choice', emoji: '🥦',
+        text: '你比較想要「一輩子只能吃同一種你最愛的食物」，還是「每天都要吃一種你從沒吃過的怪食物」？',
+        tips: {
+          why: '💬「為什麼選這個？你最愛的食物連續吃一個月會不會膩？」',
+          whatIf: '💬「如果今天的怪食物看起來綠綠黏黏的，你要怎麼鼓起勇氣咬第一口？」',
+          else: '💬「我們可以加什麼調味料或魔法，讓怪食物變得比較好吃？」'
+        }
+      },
+      {
+        id: 26, cat: 'choice', emoji: '🤫',
+        text: '如果你的好朋友做錯事，告訴你那是秘密不能說，你會幫他保密，還是告訴大人？為什麼？',
+        tips: {
+          why: '💬「你擔心如果說出來，好朋友會對你生氣嗎？」',
+          whatIf: '💬「如果他做的這件事可能會讓他自己受傷或有危險，你會改選哪一個？」',
+          else: '💬「有沒有什麼方法，可以陪著好朋友一起去跟大人坦白？」'
+        }
+      },
+      {
+        id: 27, cat: 'choice', emoji: '🌊',
+        text: '你比較想住在「海底的透明玻璃屋」，還是住在「大樹頂端的樹屋」？',
+        tips: {
+          why: '💬「每天早上起床打開窗戶，你最期待看到什麼風景？」',
+          whatIf: '💬「如果海底屋遇到大章魚敲玻璃，或是樹屋遇到大颱風，怎麼辦？」',
+          else: '💬「你要怎麼從家裡出門去上學？需要設計什麼特別的交通工具？」'
+        }
+      },
+      {
+        id: 28, cat: 'choice', emoji: '⚡',
+        text: '你比較想要「跑步跟閃電一樣快」，還是「力氣跟大象一樣大」？',
+        tips: {
+          why: '💬「你覺得哪一種能力在學校下課時最派得上用場？」',
+          whatIf: '💬「如果跑太快煞不住車，或是力氣太大不小心把鉛筆捏斷，怎麼辦？」',
+          else: '💬「你可以用這個超能力幫家人或鄰居解決什麼大麻煩？」'
+        }
+      },
+      {
+        id: 29, cat: 'choice', emoji: '❄️',
+        text: '你比較喜歡住在「一年四季都在下雪的地方」，還是「一年四季都是大晴天的地方」？',
+        tips: {
+          why: '💬「在那個天氣裡，你最喜歡玩什麼戶外遊戲？」',
+          whatIf: '💬「如果一直下雪出門要穿超厚，或是一直晴天水庫快沒水了，怎麼辦？」',
+          else: '💬「如果讓你設計一個天氣遙控器，你會怎麼搭配四季的天氣？」'
+        }
+      },
+      {
+        id: 30, cat: 'choice', emoji: '📖',
+        text: '如果可以跳進故事書裡生活一天，你想去「童話故事（像白雪公主）」，還是「太空冒險故事」？',
+        tips: {
+          why: '💬「你最想跟故事裡的哪一個角色見面？想對他說什麼？」',
+          whatIf: '💬「如果故事裡的壞人突然出現了，你要用什麼招數打敗他？」',
+          else: '💬「如果讓你改寫這個故事的結局，你會讓大家一起做什麼？」'
+        }
+      },
+
+      // 四、生活創意發明題 (10題)
+      {
+        id: 31, cat: 'invent', emoji: '🤖',
+        text: '如果要你發明一台「專門幫忙做家事的機器人」，你最希望它幫你解決哪一件事？它長什麼樣子？',
+        tips: {
+          why: '💬「為什麼最想交給它做這件事？它有哪些特別的手臂或輪子？」',
+          whatIf: '💬「如果機器人把你的襪子跟爸爸的內褲洗成粉紅色了，你要怎麼修理它？」',
+          else: '💬「除了做家事，這台機器人還可以幫家裡增加什麼歡樂？」'
+        }
+      },
+      {
+        id: 32, cat: 'invent', emoji: '🕯️',
+        text: '假如明天全地球的電都停了，沒有電視、手機和冷氣，我們全家晚上可以怎麼玩？',
+        tips: {
+          why: '💬「為什麼這個遊戲不需要用電也很好玩？」',
+          whatIf: '💬「如果晚上黑漆漆的有人會害怕，我們可以怎麼讓房間變亮又溫馨？」',
+          else: '💬「除了玩遊戲，停電的晚上我們還可以一起聊天聊什麼特別的主題？」'
+        }
+      },
+      {
+        id: 33, cat: 'invent', emoji: '🎡',
+        text: '如果你要設計一座「全世界最酷的遊樂園」，裡面一定要有哪三個遊樂設施？',
+        tips: {
+          why: '💬「這三個設施哪一個最刺激？哪一個連小寶寶和阿公阿嬤都能玩？」',
+          whatIf: '💬「如果排隊的人實在太多、要等兩個小時，你會怎麼讓排隊變得不無聊？」',
+          else: '💬「這座遊樂園的門票要用什麼特別的方式才能換到？」'
+        }
+      },
+      {
+        id: 34, cat: 'invent', emoji: '🥕',
+        text: '怎麼樣才能讓「討厭吃青菜的小朋友」主動愛上吃青菜？你有什麼好點子？',
+        tips: {
+          why: '💬「你覺得小朋友討厭吃青菜，是因為味道、顏色還是口感？」',
+          whatIf: '💬「如果把青菜打成果汁或做成怪獸造型，他還是不敢吃怎麼辦？」',
+          else: '💬「如果幫每種青菜取一個超帥的英雄名字（例如綠巨人花椰菜），有用嗎？」'
+        }
+      },
+      {
+        id: 35, cat: 'invent', emoji: '🎒',
+        text: '如果學校的書包每天都太重了，除了把書變少之外，還可以怎麼設計書包？',
+        tips: {
+          why: '💬「這個新設計是怎麼幫肩膀減輕重量的？」',
+          whatIf: '💬「如果下雨天或要爬樓梯時，這個新書包會不會不方便？」',
+          else: '💬「未來的課本如果不用紙做，可以變成什麼輕巧的東西？」'
+        }
+      },
+      {
+        id: 36, cat: 'invent', emoji: '🍎',
+        text: '如果你要寫一本書或拍一部電影，主角是一顆「不想被吃掉的蘋果」，故事會怎麼開始？',
+        tips: {
+          why: '💬「這顆蘋果叫什麼名字？它逃離水果籃的第一步會滾去哪裡？」',
+          whatIf: '💬「如果它在路上遇到一隻肚子很餓的小毛毛蟲，它會怎麼辦？」',
+          else: '💬「這顆蘋果最後找到了什麼比『被吃掉』更有意義的夢想？」'
+        }
+      },
+      {
+        id: 37, cat: 'invent', emoji: '👟',
+        text: '如果你是一雙「有魔法的運動鞋」設計師，你會幫這雙鞋子加上哪三個神奇按鈕？',
+        tips: {
+          why: '💬「按下去之後會發生什麼事？什麼時候最需要用到這個按鈕？」',
+          whatIf: '💬「如果不小心同時按到兩個按鈕，鞋子會發生什麼爆笑的反應？」',
+          else: '💬「這雙鞋子如果髒了，它會用什麼特別的方式幫自己洗澡？」'
+        }
+      },
+      {
+        id: 38, cat: 'invent', emoji: '🏠',
+        text: '假如你要設計一間「專門給小狗或小貓住的五星級旅館」，裡面會有哪些貼心設施？',
+        tips: {
+          why: '💬「為什麼毛小孩會喜歡這個設施？牠們在裡面可以交朋友嗎？」',
+          whatIf: '💬「如果有隻小狗第一次離開主人一直哭，旅館櫃檯要怎麼哄牠？」',
+          else: '💬「這間旅館會提供什麼特別的『寵物大餐』給牠們享用？」'
+        }
+      },
+      {
+        id: 39, cat: 'invent', emoji: '⏰',
+        text: '普通的鬧鐘只會「嗶嗶嗶」很吵，如果你要發明一個「溫柔又有效的叫起床神器」，它會怎麼叫人起床？',
+        tips: {
+          why: '💬「為什麼用這種方式叫人起床，心情會變超好？」',
+          whatIf: '💬「如果遇到一個超級大賴床王、怎麼叫都叫不醒，神器會啟動什麼第二招？」',
+          else: '💬「除了叫起床，這個神器晚上睡覺前還可以幫你做什麼？」'
+        }
+      },
+      {
+        id: 40, cat: 'invent', emoji: '🧹',
+        text: '如果讓你把「整理房間」變成一款闖關電動遊戲，你會怎麼設計關卡和獎勵？',
+        tips: {
+          why: '💬「第一關要先打敗哪個大魔王（例如衣服山或玩具怪）？」',
+          whatIf: '💬「如果時間快到了房間還沒收完，可以按什麼求救道具？」',
+          else: '💬「破關之後，你希望得到什麼不用花錢但超開心的獎勵？」'
+        }
+      },
+
+      // 五、感受與價值觀探索 (10題)
+      {
+        id: 41, cat: 'heart', emoji: '🌱',
+        text: '你覺得「長大」最快樂的一件事是什麼？最辛苦的一件事又是什麼？',
+        tips: {
+          why: '💬「為什麼這件事讓你覺得很快樂？你現在有沒有已經做到一點點了？」',
+          whatIf: '💬「如果有一顆藥丸吃了可以一秒變大人，你現在會想吃嗎？」',
+          else: '💬「你覺得大人有哪些地方其實很像小朋友？」'
+        }
+      },
+      {
+        id: 42, cat: 'heart', emoji: '🤝',
+        text: '如果你看到一個新同學下課都一個人坐在位子上，你會用什麼方法跟他做朋友？',
+        tips: {
+          why: '💬「你覺得剛轉學來的新同學，心裡現在可能在擔心什麼？」',
+          whatIf: '💬「如果你走過去找他，但他太害羞不敢講話，你會怎麼做？」',
+          else: '💬「除了找他玩遊戲，還有什麼小動作可以讓他覺得很溫暖？」'
+        }
+      },
+      {
+        id: 43, cat: 'heart', emoji: '🦁',
+        text: '你覺得什麼樣的人可以稱為「勇敢的人」？完全不會害怕才算勇敢嗎？',
+        tips: {
+          why: '💬「你有沒有過『雖然心裡有點怕怕的，但還是鼓起勇氣去做』的經驗？」',
+          whatIf: '💬「如果一個人什麼都不怕、連危險的事都敢做，那算勇敢嗎？」',
+          else: '💬「當你覺得害怕的時候，心裡想著什麼會讓你變勇敢？」'
+        }
+      },
+      {
+        id: 44, cat: 'heart', emoji: '👽',
+        text: '如果有一位外星人剛來到地球，你要帶他去吃哪一道菜，讓他立刻愛上地球？',
+        tips: {
+          why: '💬「這道菜有什麼特別的味道？你會怎麼跟外星人介紹它的做法？」',
+          whatIf: '💬「如果外星人吃了一口發現太辣或太燙、頭頂冒煙了，怎麼辦？」',
+          else: '💬「吃完這道菜，你還會帶他去台灣的哪裡逛一逛？」'
+        }
+      },
+      {
+        id: 45, cat: 'heart', emoji: '💭',
+        text: '你覺得在什麼情況下「說善意的謊言」是可以的？還是任何時候都不能說謊？',
+        tips: {
+          why: '💬「這個善意的謊言是為了保護誰？說完心裡會有什麼感覺？」',
+          whatIf: '💬「如果後來對方發現這其實是善意的謊言，他會生氣還是感動？」',
+          else: '💬「如果不說謊、也不想傷害對方的心，還有沒有第三種溫柔的說法？」'
+        }
+      },
+      {
+        id: 46, cat: 'heart', emoji: '⏪',
+        text: '今天發生的所有事情裡面，如果可以選一件事「按下重播鍵」再經歷一次，你想選哪一件？',
+        tips: {
+          why: '💬「那件事情發生時，你的心情是什麼感覺？有誰跟你在一起？」',
+          whatIf: '💬「如果有機會重來一次，你會想在裡面加進什麼更棒的細節？」',
+          else: '💬「今天有沒有哪件小事，如果可以『按快轉鍵』跳過去就好了？」'
+        }
+      },
+      {
+        id: 47, cat: 'heart', emoji: '🎁',
+        text: '如果有人送你一個「不用花錢」的生日禮物，你最希望收到什麼？',
+        tips: {
+          why: '💬「為什麼這份禮物對你來說比玩具還珍貴？」',
+          whatIf: '💬「如果換你送爸爸媽媽一個不用花錢的禮物，你會準備什麼？」',
+          else: '💬「你覺得什麼樣的回憶，可以一輩子放在心裡當作禮物？」'
+        }
+      },
+      {
+        id: 48, cat: 'heart', emoji: '🌧️',
+        text: '當你的好朋友因為考試考不好或輸了比賽在難過時，你會怎麼安慰他？',
+        tips: {
+          why: '💬「為什麼這樣說或這樣做會讓他覺得好過一點？」',
+          whatIf: '💬「如果他那時候說『我現在只想一個人靜一靜』，你會怎麼尊重他？」',
+          else: '💬「你自己難過的時候，最希望別人怎麼陪在你身邊？」'
+        }
+      },
+      {
+        id: 49, cat: 'heart', emoji: '🏆',
+        text: '你覺得「公平」是什麼意思？每個人拿到一模一樣多的東西，就一定公平嗎？',
+        tips: {
+          why: '💬「如果哥哥姐姐跟小寶寶吃一樣大碗的飯，這樣算公平嗎？」',
+          whatIf: '💬「如果家裡只剩下一塊超好吃的蛋糕，兩個人都想吃，怎麼分最公平？」',
+          else: '💬「在學校玩遊戲時，怎麼訂規則才能讓大家都覺得很公平？」'
+        }
+      },
+      {
+        id: 50, cat: 'heart', emoji: '🌟',
+        text: '如果 10 年後的你坐時光機回來找現在的你，你最想問未來的自己哪一個問題？',
+        tips: {
+          why: '💬「為什麼最想知道這件事？你現在對 10 年後的自己有什麼想像？」',
+          whatIf: '💬「如果未來的你說『我現在正在努力實現你小時候的夢想』，你會跟他說什麼？」',
+          else: '💬「你現在可以每天做哪一件小事，讓 10 年後的自己感謝你？」'
+        }
+      }
+    ];
+
+    // Category Metadata & Pastel Color Palettes
+    const CATEGORIES = {
+      all:     { name: '全部隨機', emoji: '🌈', border: 'border-amber-300', bg: 'bg-amber-50/70', badgeBg: 'bg-amber-200', badgeText: 'text-amber-900', pillActive: 'bg-amber-400 text-white border-amber-400' },
+      imagine: { name: '天馬行空', emoji: '🚀', border: 'border-purple-300', bg: 'bg-purple-50/70', badgeBg: 'bg-purple-200', badgeText: 'text-purple-900', pillActive: 'bg-purple-500 text-white border-purple-500' },
+      rules:   { name: '規則角色', emoji: '👑', border: 'border-orange-300', bg: 'bg-orange-50/70', badgeBg: 'bg-orange-200', badgeText: 'text-orange-900', pillActive: 'bg-orange-500 text-white border-orange-500' },
+      choice:  { name: '趣味兩難', emoji: '⚖️', border: 'border-sky-300', bg: 'bg-sky-50/70', badgeBg: 'bg-sky-200', badgeText: 'text-sky-900', pillActive: 'bg-sky-500 text-white border-sky-500' },
+      invent:  { name: '創意發明', emoji: '💡', border: 'border-emerald-300', bg: 'bg-emerald-50/70', badgeBg: 'bg-emerald-200', badgeText: 'text-emerald-900', pillActive: 'bg-emerald-500 text-white border-emerald-500' },
+      heart:   { name: '感受價值', emoji: '💖', border: 'border-rose-300', bg: 'bg-rose-50/70', badgeBg: 'bg-rose-200', badgeText: 'text-rose-900', pillActive: 'bg-rose-500 text-white border-rose-500' }
+    };
+
+    // ==========================================
+    // 2. App State
+    // ==========================================
+    let currentCategory = 'all';
+    let drawnIds = new Set();
+    let isFlipped = false;
+    let isDrawerOpen = true;
+    let soundEnabled = true;
+    let synth = null;
+
+    // ==========================================
+    // 3. Sound Effects via Tone.js (No external URLs)
+    // ==========================================
+    function playChime(type = 'draw') {
+      if (!soundEnabled) return;
+      try {
+        if (Tone.context.state !== 'running') {
+          Tone.start();
+        }
+        if (!synth) {
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.4 }
+          }).toDestination();
+          synth.volume.value = -8;
+        }
+        const now = Tone.now();
+        if (type === 'draw') {
+          synth.triggerAttackRelease('C5', '16n', now);
+          synth.triggerAttackRelease('E5', '16n', now + 0.07);
+          synth.triggerAttackRelease('G5', '8n', now + 0.14);
+        } else if (type === 'pop') {
+          synth.triggerAttackRelease('A5', '32n', now);
+        }
+      } catch (e) {
+        // Ignore audio errors if user hasn't interacted yet
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+      showToast(soundEnabled ? '音效已開啟 🎵' : '音效已靜音 🔇');
+      if (soundEnabled) playChime('pop');
+    }
+
+    // ==========================================
+    // 4. UI Rendering & Card Mechanics
+    // ==========================================
+    function renderCategories() {
+      const bar = document.getElementById('categoryBar');
+      bar.innerHTML = '';
+      Object.entries(CATEGORIES).forEach(([key, meta]) => {
+        const isActive = currentCategory === key;
+        const btn = document.createElement('button');
+        btn.className = `w-full px-2.5 py-2 rounded-2xl text-xs sm:text-sm font-black border-2 transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer ${
+          isActive
+            ? meta.pillActive
+            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+        }`;
+        btn.innerHTML = `<span>${meta.emoji}</span><span>${meta.name}</span>`;
+        btn.onclick = () => selectCategory(key);
+        bar.appendChild(btn);
+      });
+    }
+
+    function resetProgress() {
+      playChime('pop');
+      const pool = getFilteredPool();
+      if (currentCategory === 'all') {
+        drawnIds.clear();
+      } else {
+        pool.forEach(q => drawnIds.delete(q.id));
+      }
+      document.getElementById('drawnCount').textContent = '0';
+      document.getElementById('totalCount').textContent = pool.length;
+
+      // Flip card back to mystery deck cover
+      const cardInner = document.getElementById('cardInner');
+      cardInner.classList.remove('is-flipped');
+      isFlipped = false;
+      document.getElementById('drawBtnText').textContent = '抽一張題目卡';
+
+      // Reset follow-up hints to initial prompt
+      document.getElementById('followUpCardTag').textContent = '請先抽卡';
+      document.getElementById('tipWhy').textContent = '💬 抽出一張卡片後，這裡會出現針對該題目的專屬追問喔！';
+      document.getElementById('tipWhatIf').textContent = '💬 丟出一個小挑戰，陪孩子一起想想遇到困難怎麼解決！';
+      document.getElementById('tipElse').textContent = '💬 鼓勵孩子跳出框架，發現同一個問題有好多種玩法！';
+
+      showToast('已重置紀錄，卡片全部重新洗牌囉 🔄');
+    }
+
+    function selectCategory(catKey) {
+      currentCategory = catKey;
+      playChime('pop');
+      renderCategories();
+      const pool = getFilteredPool();
+      document.getElementById('totalCount').textContent = pool.length;
+      const drawnInCat = pool.filter(q => drawnIds.has(q.id)).length;
+      document.getElementById('drawnCount').textContent = drawnInCat;
+      drawNextCard();
+    }
+
+    function getFilteredPool() {
+      if (currentCategory === 'all') return QUESTIONS;
+      return QUESTIONS.filter(q => q.cat === currentCategory);
+    }
+
+    function handleCardClick() {
+      if (!isFlipped) {
+        drawNextCard();
+      } else {
+        // Gentle bounce hint when clicking an already revealed card
+        drawNextCard();
+      }
+    }
+
+    function drawNextCard() {
+      playChime('draw');
+      const pool = getFilteredPool();
+      let undrawn = pool.filter(q => !drawnIds.has(q.id));
+
+      // If all cards in current pool have been drawn, reset pool seamlessly
+      if (undrawn.length === 0) {
+        pool.forEach(q => drawnIds.delete(q.id));
+        undrawn = [...pool];
+        showToast('太棒了！這組題目全部聊完一輪，重新洗牌囉 🎉');
+      }
+
+      const randomIndex = Math.floor(Math.random() * undrawn.length);
+      const selected = undrawn[randomIndex];
+      drawnIds.add(selected.id);
+
+      // Update counter
+      const drawnInCat = pool.filter(q => drawnIds.has(q.id)).length;
+      document.getElementById('drawnCount').textContent = drawnInCat;
+      document.getElementById('totalCount').textContent = pool.length;
+
+      const cardInner = document.getElementById('cardInner');
+
+      // If already flipped, briefly flip back then reveal new card for tactile feel
+      if (isFlipped) {
+        cardInner.classList.remove('is-flipped');
+        setTimeout(() => {
+          applyQuestionToCard(selected);
+          cardInner.classList.add('is-flipped');
+        }, 260);
+      } else {
+        applyQuestionToCard(selected);
+        cardInner.classList.add('is-flipped');
+        isFlipped = true;
+        document.getElementById('drawBtnText').textContent = '換下一張卡片';
+      }
+    }
+
+    function applyQuestionToCard(q) {
+      const catMeta = CATEGORIES[q.cat];
+      const backFace = document.getElementById('cardBackFace');
+      const backInner = document.getElementById('cardBackInner');
+      const badge = document.getElementById('qCategoryBadge');
+
+      // Reset & apply theme colors
+      backFace.className = `card-face card-back bg-white p-3 shadow-xl border-4 ${catMeta.border} flex flex-col justify-between`;
+      backInner.className = `w-full h-full rounded-[1.5rem] ${catMeta.bg} p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden`;
+      badge.className = `px-3 py-1 rounded-full text-xs sm:text-sm font-black ${catMeta.badgeBg} ${catMeta.badgeText} flex items-center gap-1.5 shadow-2xs`;
+
+      document.getElementById('qCategoryEmoji').textContent = catMeta.emoji;
+      document.getElementById('qCategoryName').textContent = catMeta.name;
+      document.getElementById('qNumberBadge').textContent = `#${String(q.id).padStart(2, '0')}`;
+      document.getElementById('qBigEmoji').textContent = q.emoji;
+      document.getElementById('qText').textContent = q.text;
+
+      // Update Card-Specific Follow-Up Trilogy Tips
+      document.getElementById('followUpCardTag').textContent = `#${String(q.id).padStart(2, '0')} 專屬引導`;
+      document.getElementById('tipWhy').textContent = q.tips.why;
+      document.getElementById('tipWhatIf').textContent = q.tips.whatIf;
+      document.getElementById('tipElse').textContent = q.tips.else;
+    }
+
+    // ==========================================
+    // 5. Parent Guide Drawer & Toast Helper
+    // ==========================================
+    function toggleFollowUpDrawer() {
+      playChime('pop');
+      isDrawerOpen = !isDrawerOpen;
+      const content = document.getElementById('followUpContent');
+      const arrow = document.getElementById('drawerArrow');
+      if (isDrawerOpen) {
+        content.classList.remove('hidden');
+        arrow.style.transform = 'rotate(0deg)';
+      } else {
+        content.classList.add('hidden');
+        arrow.style.transform = 'rotate(-90deg)';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toastMsg');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCategories();
+      document.getElementById('totalCount').textContent = QUESTIONS.length;
+    });
+  </script>
+</body>
+</html>
