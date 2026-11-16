@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小一數學下學期評估一：互動大挑戰</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts (Noto Sans TC) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 Tone.js 用於生成遊戲音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Canvas Confetti 用於滿分/高分慶祝動畫 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 50%, #fce7f3 100%);
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        /* 按鈕立體浮雕效果 */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* 卡片進場動畫 */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.92) translateY(15px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop-in {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* 算柱樣式 */
+        .abacus-bead {
+            width: 36px;
+            height: 14px;
+            border-radius: 9999px;
+            border: 2px solid #1e293b;
+            box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+        .abacus-bead:hover {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- 主容器 -->
+    <div id="app" class="w-full max-w-2xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-sky-300 overflow-hidden">
+        
+        <!-- 頂部狀態列 -->
+        <header class="bg-sky-500 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl">🧮</span>
+                <div>
+                    <h1 class="font-black text-lg sm:text-xl tracking-wide">小一數學：百以內的數、算柱與應用挑戰</h1>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button id="soundToggle" onclick="toggleSound()" class="bg-sky-600 hover:bg-sky-700 p-2 rounded-full text-sm font-bold transition" title="開關音效">
+                    🔊 音效開
+                </button>
+                <div id="scoreBadge" class="hidden bg-amber-400 text-amber-950 font-black px-4 py-1.5 rounded-full text-sm sm:text-base shadow-inner">
+                    得分：<span id="currentScore">0</span> / 100
+                </div>
+            </div>
+        </header>
+
+        <!-- 1. 開始畫面 -->
+        <main id="startScreen" class="p-6 sm:p-10 text-center animate-pop-in">
+            <h2 class="text-2xl sm:text-4xl font-black text-slate-800 mb-4 leading-snug">
+                準備好挑戰數學大關了嗎？
+            </h2>
+            <p class="text-slate-600 text-base sm:text-lg mb-8 max-w-md mx-auto leading-relaxed">
+                每次挑戰會從題庫中隨機抽出 <span class="font-bold text-sky-600">10 題</span>，<br>
+                每題 <span class="font-bold text-amber-600">10 分</span>，滿分 <span class="font-bold text-rose-600">100 分</span>！
+            </p>
+
+            <!-- 題型預覽標籤 -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-w-lg mx-auto mb-8 text-sm font-bold text-slate-700">
+                <div class="bg-sky-50 border border-sky-200 rounded-xl p-2.5">🔢 數字大小排列</div>
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">⚖️ 奇數與偶數</div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5">🔄 順數與倒數</div>
+                <div class="bg-purple-50 border border-purple-200 rounded-xl p-2.5">🧮 算柱與位值</div>
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5">🀄 中國數字讀寫</div>
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-2.5">🍎 應用題</div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <button onclick="startGame('random')" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-black text-lg sm:text-xl px-8 py-4 rounded-2xl w-full sm:w-auto">
+                    🚀 隨機抽 10 題開始！
+                </button>
+            </div>
+            <div class="mt-4 flex flex-wrap justify-center gap-2 text-xs sm:text-sm">
+                <span class="text-slate-500 self-center">或指定練習卷組別：</span>
+                <button onclick="startGame('set1')" class="bg-slate-100 hover:bg-sky-100 text-slate-700 font-bold px-3 py-1.5 rounded-lg border border-slate-300 transition">第 1 組 (1-10題)</button>
+                <button onclick="startGame('set2')" class="bg-slate-100 hover:bg-sky-100 text-slate-700 font-bold px-3 py-1.5 rounded-lg border border-slate-300 transition">第 2 組 (11-20題)</button>
+                <button onclick="startGame('set3')" class="bg-slate-100 hover:bg-sky-100 text-slate-700 font-bold px-3 py-1.5 rounded-lg border border-slate-300 transition">第 3 組 (21-30題)</button>
+            </div>
+        </main>
+
+        <!-- 2. 遊戲進行畫面 -->
+        <section id="quizScreen" class="hidden p-5 sm:p-8">
+            <!-- 進度條與題號 -->
+            <div class="mb-6">
+                <div class="flex justify-between items-center text-sm font-bold text-slate-600 mb-2">
+                    <span id="questionCounter" class="bg-sky-100 text-sky-800 px-3 py-1 rounded-full">第 1 / 10 題</span>
+                    <span id="categoryTag" class="text-slate-500">題型：數字排列</span>
+                </div>
+                <div class="w-full bg-slate-200 h-3 rounded-full overflow-hidden">
+                    <div id="progressBar" class="bg-sky-500 h-full transition-all duration-300 rounded-full" style="width: 10%"></div>
+                </div>
+            </div>
+
+            <!-- 題目區塊 -->
+            <div id="questionContainer" class="animate-pop-in">
+                <h3 id="questionText" class="text-xl sm:text-2xl font-bold text-slate-800 mb-4 leading-relaxed">
+                    題目載入中...
+                </h3>
+
+                <!-- 視覺輔助區（算柱、數字卡片、水果圖示等） -->
+                <div id="visualAid" class="hidden mb-6 p-4 bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl flex flex-col items-center justify-center">
+                </div>
+
+                <!-- 選項按鈕區 -->
+                <div id="optionsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6">
+                </div>
+            </div>
+
+            <!-- 答題回饋與解析 -->
+            <div id="feedbackBox" class="hidden rounded-2xl p-4 sm:p-5 mb-5 border-2 transition-all">
+                <div class="flex items-start gap-3">
+                    <span id="feedbackIcon" class="text-3xl">🎉</span>
+                    <div class="flex-1">
+                        <h4 id="feedbackTitle" class="font-black text-lg mb-1">答對了！太棒了！</h4>
+                        <p id="feedbackExplanation" class="text-sm sm:text-base leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 下一題按鈕 -->
+            <div class="flex justify-end">
+                <button id="nextBtn" onclick="nextQuestion()" class="hidden btn-3d bg-sky-500 hover:bg-sky-600 text-white font-black text-lg px-8 py-3 rounded-2xl w-full sm:w-auto">
+                    下一題 ➡️
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 結算成績畫面 -->
+        <section id="resultScreen" class="hidden p-6 sm:p-10 text-center animate-pop-in">
+            <div id="resultEmoji" class="text-6xl sm:text-7xl mb-3">🏆</div>
+            <h2 id="resultTitle" class="text-2xl sm:text-3xl font-black text-slate-800 mb-2">挑戰完成！</h2>
+            <p id="resultSubtitle" class="text-slate-600 mb-6">來看看你的評估成績吧！</p>
+
+            <!-- 分數大卡片 -->
+            <div class="bg-gradient-to-br from-amber-100 to-yellow-50 border-4 border-amber-300 rounded-3xl p-6 max-w-xs mx-auto mb-8 shadow-md">
+                <div class="text-sm font-bold text-amber-800 mb-1">最終總分</div>
+                <div class="text-5xl sm:text-6xl font-black text-amber-600">
+                    <span id="finalScore">100</span> <span class="text-2xl text-amber-800">/ 100</span>
+                </div>
+                <div id="correctCountText" class="text-sm font-bold text-slate-600 mt-2">答對 10 題，答錯 0 題</div>
+            </div>
+
+            <!-- 錯題與答題回顧 -->
+            <div class="text-left mb-8">
+                <h3 class="font-black text-lg text-slate-800 mb-3 flex items-center gap-2">
+                    <span>📋</span> 答題紀錄回顧
+                </h3>
+                <div id="reviewList" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                </div>
+            </div>
+
+            <!-- 重新挑戰按鈕 -->
+            <div class="flex flex-col sm:flex-row justify-center gap-3">
+                <button onclick="startGame('random')" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-black text-lg px-6 py-3.5 rounded-2xl">
+                    🔄 再抽 10 題挑戰
+                </button>
+                <button onclick="returnHome()" class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-800 font-black text-lg px-6 py-3.5 rounded-2xl">
+                    🏠 返回主選單
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 完整題庫資料（完全對應 P1 數學評估 PDF 30題）
+        // ==========================================
+        const questionBank = [
+            {
+                id: 1,
+                category: "數字大小排列",
+                question: "依指示，把這三個數由「最小」到「最大」排列出來：",
+                visual: { type: "cards", items: [53, 89, 62] },
+                options: ["53 , 62 , 89", "53 , 89 , 62", "89 , 62 , 53", "62 , 53 , 89"],
+                answer: "53 , 62 , 89",
+                explanation: "先比較十位數字：53 的十位是 5，62 是 6，89 是 8，所以由小到大是 53、62、89。"
+            },
+            {
+                id: 2,
+                category: "數字大小排列",
+                question: "依指示，把這三個數由「最小」到「最大」排列出來：",
+                visual: { type: "cards", items: [44, 73, 69] },
+                options: ["44 , 69 , 73", "44 , 73 , 69", "73 , 69 , 44", "69 , 44 , 73"],
+                answer: "44 , 69 , 73",
+                explanation: "比較十位數字：4 < 6 < 7，所以最小是 44，中間是 69，最大是 73。"
+            },
+            {
+                id: 3,
+                category: "偶數與奇數",
+                question: "從下列數字中選出所有「偶數（雙數）」，並由「大至小」排列：",
+                visual: { type: "cards", items: [76, 49, 51, 32, 88, 25] },
+                options: ["88 , 76 , 32", "32 , 76 , 88", "88 , 76 , 51", "49 , 25"],
+                answer: "88 , 76 , 32",
+                explanation: "個位是 0、2、4、6、8 的數是偶數（88、76、32）。由大至小排列就是 88、76、32。"
+            },
+            {
+                id: 4,
+                category: "偶數與奇數",
+                question: "從下列數字中選出「小於 50 的奇數（單數）」，並由「大至小」排列：",
+                visual: { type: "cards", items: [76, 49, 51, 32, 88, 25] },
+                options: ["49 , 25", "51 , 49 , 25", "25 , 49", "49 , 32 , 25"],
+                answer: "49 , 25",
+                explanation: "奇數有 49、51、25，但要比 50 小，所以只有 49 和 25；由大至小排列是 49、25。"
+            },
+            {
+                id: 5,
+                category: "順數與倒數",
+                question: "依規律填一填，並判斷這是順數還是倒數：",
+                visual: { type: "sequence", items: [35, 36, 37, "？", 39, 40, 41] },
+                options: ["38（這是順數）", "38（這是倒數）", "34（這是順數）", "42（這是倒數）"],
+                answer: "38（這是順數）",
+                explanation: "數字每次多 1（35 → 36 → 37 → 38），數字越來越大，所以是「順數」。"
+            },
+            {
+                id: 6,
+                category: "順數與倒數",
+                question: "依規律填一填，並判斷這是順數還是倒數：",
+                visual: { type: "sequence", items: [84, 83, 82, 81, 80, "？", 78] },
+                options: ["79（這是倒數）", "79（這是順數）", "85（這是倒數）", "77（這是倒數）"],
+                answer: "79（這是倒數）",
+                explanation: "數字每次少 1（81 → 80 → 79 → 78），數字越來越小，所以是「倒數」。"
+            },
+            {
+                id: 7,
+                category: "算柱與位值",
+                question: "看看算柱所表示的數，這個數字寫作及讀作什麼？",
+                visual: { type: "abacus", tens: 6, ones: 4 },
+                options: ["64，讀作「六十四」", "46，讀作「四十六」", "64，讀作「六四」", "604，讀作「六百零四」"],
+                answer: "64，讀作「六十四」",
+                explanation: "十位有 6 粒算珠，個位有 4 粒算珠，合起來是 64，讀作「六十四」。"
+            },
+            {
+                id: 8,
+                category: "算柱與位值",
+                question: "在算柱表示的數「64」中，十位和個位的數字分別表示多少？",
+                visual: { type: "abacus", tens: 6, ones: 4 },
+                options: ["6 在十位表示 60；4 在個位表示 4", "6 在十位表示 6；4 在個位表示 40", "4 在十位表示 40；6 在個位表示 6", "6 在十位表示 60；4 在個位表示 40"],
+                answer: "6 在十位表示 60；4 在個位表示 4",
+                explanation: "十位的 6 代表 6 個十，也就是 60；個位的 4 代表 4 個一，也就是 4。"
+            },
+            {
+                id: 9,
+                category: "位值概念",
+                question: "以下哪個數的「個位數字是 7，十位數字是 5」？",
+                visual: null,
+                options: ["57", "75", "50", "70"],
+                answer: "57",
+                explanation: "十位在左邊（5），個位在右邊（7），所以這個兩位數是 57。"
+            },
+            {
+                id: 10,
+                category: "偶數與奇數",
+                question: "以下哪一個是「比 57 小的偶數（雙數）」？",
+                visual: null,
+                options: ["32", "62", "51", "53"],
+                answer: "32",
+                explanation: "62 比 57 大；51 和 53 是奇數（單數）；只有 32 既比 57 小又是偶數。"
+            },
+            {
+                id: 11,
+                category: "算柱與位值",
+                question: "把 8 粒算珠全部放在算柱的「十位」和「個位」上，以下哪一個可能是算柱表示的數？",
+                visual: { type: "abacus", tens: 7, ones: 1, hint: "提示：十位珠數 + 個位珠數 = 8 粒" },
+                options: ["71", "81", "45", "63"],
+                answer: "71",
+                explanation: "7 + 1 = 8 粒算珠！其他選項的珠子總數分別是 9 粒（81、45、63）。"
+            },
+            {
+                id: 12,
+                category: "算柱與位值",
+                question: "觀察算柱 A，請問算柱 A 所表示的數是多少？",
+                visual: { type: "abacus", tens: 4, ones: 5, label: "算柱 A" },
+                options: ["45", "54", "40", "50"],
+                answer: "45",
+                explanation: "算柱 A 的十位有 4 粒珠，個位有 5 粒珠，所以表示 45。"
+            },
+            {
+                id: 13,
+                category: "算柱與位值",
+                question: "觀察算柱 B（個位沒有算珠），請問算柱 B 所表示的數是多少？",
+                visual: { type: "abacus", tens: 7, ones: 0, label: "算柱 B" },
+                options: ["70", "7", "17", "71"],
+                answer: "70",
+                explanation: "十位有 7 粒珠，個位有 0 粒珠（記得要補 0），所以表示 70。"
+            },
+            {
+                id: 14,
+                category: "數字大小排列",
+                question: "把三個兩位偶數由小到大排列： 32（最小）、（ ？ ）、62（最大）。括號內的數字可能是哪個？",
+                visual: { type: "sequence", items: ["32 (最小)", "？ (偶數)", "62 (最大)"] },
+                options: ["58", "28", "76", "45"],
+                answer: "58",
+                explanation: "空格內的數字要大於 32 且小於 62，而且必須是偶數（雙數），只有 58 符合條件。"
+            },
+            {
+                id: 15,
+                category: "中國數字與阿拉伯數字",
+                question: "用阿拉伯數字表示「七十二」：",
+                visual: null,
+                options: ["72", "27", "702", "712"],
+                answer: "72",
+                explanation: "「七十二」是由 7 個十和 2 個一組成，阿拉伯數字寫作 72。"
+            },
+            {
+                id: 16,
+                category: "中國數字與阿拉伯數字",
+                question: "用中國數字表示「45」：",
+                visual: null,
+                options: ["四十五", "五十四", "四五", "四十零五"],
+                answer: "四十五",
+                explanation: "45 讀作「四十五」，寫中國數字時要加上十位的「十」字。"
+            },
+            {
+                id: 17,
+                category: "數字比較綜合",
+                question: "在 33、27、66、59、83、72 這六個數中，最大的數和最小的數分別是多少？",
+                visual: { type: "cards", items: [33, 27, 66, 59, 83, 72] },
+                options: ["最大是 83，最小是 27", "最大是 72，最小是 33", "最大是 83，最小是 33", "最大是 72，最小是 27"],
+                answer: "最大是 83，最小是 27",
+                explanation: "十位最大的是 83；十位最小的是 27。"
+            },
+            {
+                id: 18,
+                category: "幾個幾數數",
+                question: "每 2 粒車厘子一組數數，有 9 個 2，共有車厘子多少粒？",
+                visual: { type: "emojis", icon: "🍒", groupSize: 2, groups: 9, extra: 0 },
+                options: ["18 粒", "11 粒", "16 粒", "20 粒"],
+                answer: "18 粒",
+                explanation: "2 個一數，數 9 次：2, 4, 6, 8, 10, 12, 14, 16, 18，共有 18 粒。"
+            },
+            {
+                id: 19,
+                category: "幾個幾數數",
+                question: "每 5 個南瓜一組數數，有 3 個 5，多 3 個，共有南瓜多少個？",
+                visual: { type: "emojis", icon: "🎃", groupSize: 5, groups: 3, extra: 3 },
+                options: ["18 個", "15 個", "11 個", "20 個"],
+                answer: "18 個",
+                explanation: "3 個 5 是 15（5, 10, 15），再多 3 個：15 + 3 = 18 個。"
+            },
+            {
+                id: 20,
+                category: "幾個幾數數",
+                question: "每 10 個蘋果一組數數，有 3 個 10，多 4 個，共有蘋果多少個？",
+                visual: { type: "emojis", icon: "🍎", groupSize: 10, groups: 3, extra: 4 },
+                options: ["34 個", "43 個", "17 個", "30 個"],
+                answer: "34 個",
+                explanation: "3 個 10 是 30（10, 20, 30），再多 4 個：30 + 4 = 34 個。"
+            },
+            {
+                id: 21,
+                category: "幾個幾心算",
+                question: "「6 個 2」是多少？",
+                visual: null,
+                options: ["12", "8", "10", "14"],
+                answer: "12",
+                explanation: "2 個一數，數 6 次：2, 4, 6, 8, 10, 12。"
+            },
+            {
+                id: 22,
+                category: "幾個幾心算",
+                question: "「8 個 5 多 1」是多少？",
+                visual: null,
+                options: ["41", "40", "39", "14"],
+                answer: "41",
+                explanation: "8 個 5 是 40，多 1 就是 40 + 1 = 41。"
+            },
+            {
+                id: 23,
+                category: "幾個幾心算",
+                question: "「5 個 10 少 3」是多少？",
+                visual: null,
+                options: ["47", "53", "43", "50"],
+                answer: "47",
+                explanation: "5 個 10 是 50，「少 3」要用減法：50 - 3 = 47。"
+            },
+            {
+                id: 24,
+                category: "幾個幾心算",
+                question: "「9 個 10 多 2」是多少？",
+                visual: null,
+                options: ["92", "29", "88", "90"],
+                answer: "92",
+                explanation: "9 個 10 是 90，「多 2」就是 90 + 2 = 92。"
+            },
+            {
+                id: 25,
+                category: "文字應用題",
+                question: "麵包店今天售出：A. 菠蘿包 56 個、B. 牛角包 33 個、C. 叉燒包 67 個。把三種麵包由「最多」到「最少」排列：",
+                visual: { type: "breads" },
+                options: ["C , A , B", "B , A , C", "C , B , A", "A , C , B"],
+                answer: "C , A , B",
+                explanation: "67 個（C 叉燒包）> 56 個（A 菠蘿包）> 33 個（B 牛角包），所以由多到少是 C、A、B。"
+            },
+            {
+                id: 26,
+                category: "文字應用題",
+                question: "雞蛋一盒有 10 隻，媽媽買了 3 盒，共有多少隻雞蛋？",
+                visual: { type: "emojis", icon: "🥚", groupSize: 10, groups: 3, extra: 0 },
+                options: ["30 隻", "13 隻", "20 隻", "40 隻"],
+                answer: "30 隻",
+                explanation: "每盒 10 隻，3 盒就是 3 個 10，10、20、30，共有 30 隻雞蛋。"
+            },
+            {
+                id: 27,
+                category: "文字應用題",
+                question: "蕃茄一串有 5 粒，奶奶買了 4 串多 2 粒，共有蕃茄多少粒？",
+                visual: { type: "emojis", icon: "🍅", groupSize: 5, groups: 4, extra: 2 },
+                options: ["22 粒", "20 粒", "11 粒", "25 粒"],
+                answer: "22 粒",
+                explanation: "4 串就是 4 個 5（5, 10, 15, 20），再多 2 粒：20 + 2 = 22 粒。"
+            },
+            {
+                id: 28,
+                category: "文字應用題",
+                question: "一袋魚蛋有 10 粒，哥哥吃了 2 袋多 1 粒，他一共吃了多少粒？",
+                visual: { type: "emojis", icon: "🍢", groupSize: 10, groups: 2, extra: 1 },
+                options: ["21 粒", "13 粒", "20 粒", "12 粒"],
+                answer: "21 粒",
+                explanation: "2 袋是 2 個 10（20 粒），再多 1 粒：20 + 1 = 21 粒。"
+            },
+            {
+                id: 29,
+                category: "文字應用題",
+                question: "一包餅乾有 2 塊，弟弟吃了 5 包，他一共吃了多少塊？",
+                visual: { type: "emojis", icon: "🍪", groupSize: 2, groups: 5, extra: 0 },
+                options: ["10 塊", "7 塊", "8 塊", "12 塊"],
+                answer: "10 塊",
+                explanation: "5 包就是 5 個 2（2, 4, 6, 8, 10），一共吃了 10 塊餅乾。"
+            },
+            {
+                id: 30,
+                category: "文字應用題",
+                question: "麵包一袋有 5 片，爸爸買了 9 袋，一共有麵包多少片？",
+                visual: { type: "emojis", icon: "🍞", groupSize: 5, groups: 9, extra: 0 },
+                options: ["45 片", "14 片", "40 片", "50 片"],
+                answer: "45 片",
+                explanation: "9 袋就是 9 個 5（5, 10, 15, 20, 25, 30, 35, 40, 45），一共有 45 片。"
+            }
+        ];
+
+        // ==========================================
+        // 2. 遊戲狀態與音效系統 (Tone.js)
+        // ==========================================
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let answered = false;
+        let userHistory = [];
+        let soundEnabled = true;
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && window.Tone) {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -6;
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('soundToggle');
+            btn.textContent = soundEnabled ? '🔊 音效開' : '🔇 音效關';
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const now = Tone.now();
+                if (type === 'correct') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "8n", now);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(["E4", "Eb4"], "8n", now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.2);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.3);
+                }
+            } catch (e) {
+                // 忽略瀏覽器自動播放限制錯誤
+            }
+        }
+
+        // 洗牌演算法 (Fisher-Yates)
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // ==========================================
+        // 3. 遊戲流程控制
+        // ==========================================
+        function startGame(mode) {
+            initAudio();
+            score = 0;
+            currentIndex = 0;
+            userHistory = [];
+
+            if (mode === 'set1') {
+                currentQuestions = questionBank.slice(0, 10);
+            } else if (mode === 'set2') {
+                currentQuestions = questionBank.slice(10, 20);
+            } else if (mode === 'set3') {
+                currentQuestions = questionBank.slice(20, 30);
+            } else {
+                // 隨機抽出 10 題
+                currentQuestions = shuffleArray(questionBank).slice(0, 10);
+            }
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('quizScreen').classList.remove('hidden');
+            document.getElementById('scoreBadge').classList.remove('hidden');
+            updateScoreUI();
+
+            renderQuestion();
+        }
+
+        function returnHome() {
+            document.getElementById('resultScreen').classList.add('hidden');
+            document.getElementById('quizScreen').classList.add('hidden');
+            document.getElementById('scoreBadge').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+        }
+
+        function updateScoreUI() {
+            document.getElementById('currentScore').textContent = score;
+        }
+
+        // 渲染視覺輔助圖示（算柱、卡片、數列、水果群組）
+        function renderVisualAid(visual) {
+            const container = document.getElementById('visualAid');
+            container.innerHTML = '';
+
+            if (!visual) {
+                container.classList.add('hidden');
+                return;
+            }
+            container.classList.remove('hidden');
+
+            if (visual.type === 'cards') {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex flex-wrap justify-center gap-3';
+                visual.items.forEach(num => {
+                    const card = document.createElement('div');
+                    card.className = 'w-14 h-16 sm:w-16 sm:h-20 bg-white border-2 border-slate-700 rounded-xl shadow-sm flex items-center justify-center text-2xl sm:text-3xl font-black text-slate-800';
+                    card.textContent = num;
+                    wrapper.appendChild(card);
+                });
+                container.appendChild(wrapper);
+            } 
+            else if (visual.type === 'sequence') {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex flex-wrap justify-center items-center gap-2';
+                visual.items.forEach(item => {
+                    const box = document.createElement('div');
+                    const isBlank = String(item).includes('？');
+                    box.className = isBlank 
+                        ? 'px-3 py-2 bg-amber-100 border-2 border-amber-500 rounded-xl font-black text-amber-700 text-lg sm:text-xl'
+                        : 'px-3 py-2 bg-white border-2 border-slate-300 rounded-xl font-bold text-slate-700 text-lg sm:text-xl';
+                    box.textContent = item;
+                    wrapper.appendChild(box);
+                });
+                container.appendChild(wrapper);
+            } 
+            else if (visual.type === 'abacus') {
+                // 繪製精美算柱圖示
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex flex-col items-center';
+                
+                if (visual.label) {
+                    const title = document.createElement('div');
+                    title.className = 'font-black text-sky-700 mb-2 text-base';
+                    title.textContent = visual.label;
+                    wrapper.appendChild(title);
+                }
+
+                const abacusBox = document.createElement('div');
+                abacusBox.className = 'flex items-end justify-center gap-8 pt-4 px-6 bg-white rounded-2xl border-2 border-slate-300 shadow-inner';
+
+                // 建立十位與個位柱子
+                const createPole = (count, labelText, beadColor) => {
+                    const poleCol = document.createElement('div');
+                    poleCol.className = 'flex flex-col items-center';
+
+                    const stick = document.createElement('div');
+                    stick.className = 'relative w-2 h-36 bg-slate-700 rounded-t-full flex flex-col-reverse items-center pb-1 gap-0.5';
+
+                    for (let i = 0; i < count; i++) {
+                        const bead = document.createElement('div');
+                        bead.className = `abacus-bead ${beadColor}`;
+                        stick.appendChild(bead);
+                    }
+
+                    const base = document.createElement('div');
+                    base.className = 'w-20 py-1.5 bg-amber-100 border-2 border-slate-700 text-center font-black text-lg text-slate-800 -mt-0.5';
+                    base.textContent = labelText;
+
+                    poleCol.appendChild(stick);
+                    poleCol.appendChild(base);
+                    return poleCol;
+                };
+
+                abacusBox.appendChild(createPole(visual.tens, '十', 'bg-rose-400'));
+                abacusBox.appendChild(createPole(visual.ones, '個', 'bg-sky-400'));
+                wrapper.appendChild(abacusBox);
+
+                if (visual.hint) {
+                    const hint = document.createElement('div');
+                    hint.className = 'mt-2 text-xs sm:text-sm font-bold text-slate-500';
+                    hint.textContent = visual.hint;
+                    wrapper.appendChild(hint);
+                }
+                container.appendChild(wrapper);
+            } 
+            else if (visual.type === 'emojis') {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex flex-wrap justify-center items-center gap-3';
+
+                for (let g = 0; g < visual.groups; g++) {
+                    const groupBox = document.createElement('div');
+                    groupBox.className = 'bg-white border-2 border-sky-300 rounded-xl px-2.5 py-1.5 shadow-sm flex flex-wrap justify-center max-w-[130px] gap-0.5 text-lg sm:text-xl';
+                    groupBox.textContent = visual.icon.repeat(visual.groupSize);
+                    wrapper.appendChild(groupBox);
+                }
+
+                if (visual.extra > 0) {
+                    const extraBox = document.createElement('div');
+                    extraBox.className = 'bg-amber-50 border-2 border-dashed border-amber-400 rounded-xl px-2.5 py-1.5 flex items-center gap-1 text-lg sm:text-xl';
+                    extraBox.innerHTML = `<span class="text-xs font-bold text-amber-700 mr-1">多</span>` + visual.icon.repeat(visual.extra);
+                    wrapper.appendChild(extraBox);
+                }
+                container.appendChild(wrapper);
+            } 
+            else if (visual.type === 'breads') {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'grid grid-cols-3 gap-2 sm:gap-4 w-full max-w-md text-center';
+                const breads = [
+                    { code: 'A', name: '菠蘿包', count: '56 個', emoji: '🥯' },
+                    { code: 'B', name: '牛角包', count: '33 個', emoji: '🥐' },
+                    { code: 'C', name: '叉燒包', count: '67 個', emoji: '🥟' }
+                ];
+                breads.forEach(b => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white border-2 border-amber-300 rounded-xl p-2.5 shadow-sm';
+                    card.innerHTML = `
+                        <div class="text-2xl mb-1">${b.emoji}</div>
+                        <div class="font-black text-sky-700 text-sm sm:text-base">${b.code}. ${b.name}</div>
+                        <div class="font-bold text-slate-700 text-sm">${b.count}</div>
+                    `;
+                    wrapper.appendChild(card);
+                });
+                container.appendChild(wrapper);
+            }
+        }
+
+        // 渲染當前題目
+        function renderQuestion() {
+            answered = false;
+            const q = currentQuestions[currentIndex];
+
+            // 更新進度條
+            document.getElementById('questionCounter').textContent = `第 ${currentIndex + 1} / ${currentQuestions.length} 題`;
+            document.getElementById('categoryTag').textContent = `題型：${q.category}`;
+            document.getElementById('progressBar').style.width = `${((currentIndex + 1) / currentQuestions.length) * 100}%`;
+
+            // 重新觸發進場動畫
+            const qContainer = document.getElementById('questionContainer');
+            qContainer.classList.remove('animate-pop-in');
+            void qContainer.offsetWidth;
+            qContainer.classList.add('animate-pop-in');
+
+            // 設定題目文字與輔助圖示
+            document.getElementById('questionText').textContent = `${currentIndex + 1}. ${q.question}`;
+            renderVisualAid(q.visual);
+
+            // 隱藏回饋與下一題按鈕
+            document.getElementById('feedbackBox').classList.add('hidden');
+            document.getElementById('nextBtn').classList.add('hidden');
+
+            // 隨機打亂選項順序
+            const shuffledOptions = shuffleArray(q.options);
+            const optionsContainer = document.getElementById('optionsContainer');
+            optionsContainer.innerHTML = '';
+
+            const optionLabels = ['A', 'B', 'C', 'D'];
+            shuffledOptions.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn btn-3d text-left bg-white hover:bg-sky-50 border-2 border-slate-300 hover:border-sky-400 rounded-2xl p-4 font-bold text-slate-800 text-base sm:text-lg flex items-center gap-3 transition';
+                btn.innerHTML = `
+                    <span class="w-8 h-8 rounded-full bg-sky-100 text-sky-700 font-black flex items-center justify-center shrink-0">${optionLabels[idx]}</span>
+                    <span class="flex-1">${optText}</span>
+                `;
+                btn.onclick = () => handleAnswer(btn, optText, q);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        // 處理使用者作答
+        function handleAnswer(selectedBtn, selectedOption, questionObj) {
+            if (answered) return;
+            answered = true;
+
+            const isCorrect = selectedOption === questionObj.answer;
+            const allBtns = document.querySelectorAll('.option-btn');
+
+            allBtns.forEach(btn => {
+                btn.disabled = true;
+                const btnText = btn.querySelector('span:last-child').textContent;
+                if (btnText === questionObj.answer) {
+                    btn.classList.remove('bg-white', 'border-slate-300', 'hover:bg-sky-50');
+                    btn.classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+                    btn.querySelector('span:first-child').classList.replace('bg-sky-100', 'bg-emerald-500');
+                    btn.querySelector('span:first-child').classList.replace('text-sky-700', 'text-white');
+                } else if (btn === selectedBtn && !isCorrect) {
+                    btn.classList.remove('bg-white', 'border-slate-300', 'hover:bg-sky-50');
+                    btn.classList.add('bg-rose-100', 'border-rose-500', 'text-rose-900');
+                    btn.querySelector('span:first-child').classList.replace('bg-sky-100', 'bg-rose-500');
+                    btn.querySelector('span:first-child').classList.replace('text-sky-700', 'text-white');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            // 更新分數與音效
+            const feedbackBox = document.getElementById('feedbackBox');
+            const feedbackIcon = document.getElementById('feedbackIcon');
+            const feedbackTitle = document.getElementById('feedbackTitle');
+            const feedbackExp = document.getElementById('feedbackExplanation');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900');
+
+            if (isCorrect) {
+                score += 10;
+                updateScoreUI();
+                playSound('correct');
+                feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+                feedbackIcon.textContent = '🎉';
+                feedbackTitle.textContent = '答對了！加 10 分！';
+            } else {
+                playSound('wrong');
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+                feedbackIcon.textContent = '💡';
+                feedbackTitle.textContent = `再想一想！正確答案是：${questionObj.answer}`;
+            }
+
+            feedbackExp.textContent = `解析：${questionObj.explanation}`;
+
+            // 紀錄作答歷史
+            userHistory.push({
+                question: questionObj.question,
+                userAnswer: selectedOption,
+                correctAnswer: questionObj.answer,
+                isCorrect: isCorrect,
+                explanation: questionObj.explanation
+            });
+
+            // 顯示下一題或查看成績按鈕
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.textContent = (currentIndex === currentQuestions.length - 1) ? '查看最終成績 🏆' : '下一題 ➡️';
+            nextBtn.classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < currentQuestions.length) {
+                renderQuestion();
+            } else {
+                showResults();
+            }
+        }
+
+        // ==========================================
+        // 4. 顯示結算成績
+        // ==========================================
+        function showResults() {
+            document.getElementById('quizScreen').classList.add('hidden');
+            document.getElementById('resultScreen').classList.remove('hidden');
+
+            const correctCount = userHistory.filter(h => h.isCorrect).length;
+            const wrongCount = currentQuestions.length - correctCount;
+
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('correctCountText').textContent = `答對 ${correctCount} 題，答錯 ${wrongCount} 題`;
+
+            const emojiEl = document.getElementById('resultEmoji');
+            const titleEl = document.getElementById('resultTitle');
+            const subEl = document.getElementById('resultSubtitle');
+
+            if (score === 100) {
+                emojiEl.textContent = '👑';
+                titleEl.textContent = '太厲害了！滿分 100 分！';
+                subEl.textContent = '你完全掌握了小一數學下學期評估的重點，超級棒！';
+                playSound('win');
+                if (window.confetti) {
+                    confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+                }
+            } else if (score >= 80) {
+                emojiEl.textContent = '🌟';
+                titleEl.textContent = '表現非常優秀！';
+                subEl.textContent = '只差一點點就滿分了，繼續保持喔！';
+                playSound('win');
+            } else if (score >= 60) {
+                emojiEl.textContent = '👍';
+                titleEl.textContent = '合格了！做得不錯！';
+                subEl.textContent = '看看下面的答題回顧，把錯題弄懂會更進步！';
+            } else {
+                emojiEl.textContent = '💪';
+                titleEl.textContent = '加油！再練習一次吧！';
+                subEl.textContent = '多數幾次算柱和數字規律，你一定可以拿高分的！';
+            }
+
+            // 渲染答題回顧清單
+            const reviewList = document.getElementById('reviewList');
+            reviewList.innerHTML = '';
+
+            userHistory.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = `p-3.5 rounded-2xl border-2 ${item.isCorrect ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'}`;
+                row.innerHTML = `
+                    <div class="flex items-start gap-2">
+                        <span class="text-lg">${item.isCorrect ? '✅' : '❌'}</span>
+                        <div class="flex-1 text-sm">
+                            <div class="font-bold text-slate-800 mb-1">${idx + 1}. ${item.question}</div>
+                            <div class="text-slate-600">
+                                你的答案：<span class="font-bold ${item.isCorrect ? 'text-emerald-700' : 'text-rose-600'}">${item.userAnswer}</span>
+                                ${!item.isCorrect ? ` ｜ 正確答案：<span class="font-bold text-emerald-700">${item.correctAnswer}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                reviewList.appendChild(row);
+            });
+        }
+    </script>
+</body>
+</html>
