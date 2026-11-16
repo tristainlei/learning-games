@@ -3,124 +3,226 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>小一互動學習遊戲樂園</title>
+    <title>🎈 小小探險家的互動遊戲樂園</title>
+    <!-- 引入繁體中文字庫完整且圓潤可愛的字體（jf open 粉圓 + Google Noto Sans TC） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jf-openhuninn-2.0@2.0.0/jf-openhuninn-2.0.min.css">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
-            background-color: #f0f7ff;
-            color: #333;
-            padding: 30px 20px;
+            /* 優先使用「jf open 粉圓」，缺字時由全字庫「思源黑體」無縫補齊，搭配可愛英文「Fredoka」 */
+            font-family: 'jf-openhuninn-2.0', 'Fredoka', 'Noto Sans TC', "Microsoft JhengHei", "PingFang TC", sans-serif;
+            /* 溫暖的奶油黃底色加上可愛粉彩波點背景 */
+            background-color: #fff9e6;
+            background-image: 
+                radial-gradient(#ffd6e0 3px, transparent 3px),
+                radial-gradient(#c1f0f6 3px, #fff9e6 3px);
+            background-size: 48px 48px;
+            background-position: 0 0, 24px 24px;
+            color: #4a403a;
+            padding: 36px 20px;
+            min-height: 100vh;
         }
         header {
             text-align: center;
-            margin-bottom: 35px;
+            margin-bottom: 40px;
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(6px);
+            max-width: 680px;
+            margin-left: auto;
+            margin-right: auto;
+            padding: 24px 20px;
+            border-radius: 32px;
+            border: 4px dashed #ffb5a7;
+            box-shadow: 0 8px 0 #ffd6cc;
         }
         header h1 {
-            font-size: 28px;
-            color: #2c3e50;
-            margin-bottom: 8px;
+            font-size: 32px;
+            font-weight: 700;
+            color: #ff6b8b;
+            margin-bottom: 10px;
+            letter-spacing: 1.5px;
+            text-shadow: 2px 2px 0px #ffe5ec;
         }
         header p {
-            color: #666;
-            font-size: 16px;
+            color: #7f6a5e;
+            font-size: 17px;
+            font-weight: 500;
         }
-        /* 卡片網格排版：自動適應電腦與平板螢幕 */
-        .game-grid {
+        /* 分類卡片網格排版 */
+        .category-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-            gap: 20px;
-            max-width: 960px;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 28px;
+            max-width: 980px;
             margin: 0 auto;
         }
-        /* 單張遊戲卡片設計 */
-        .game-card {
+        /* 可愛手繪風格卡片 */
+        .category-card {
             background: #ffffff;
-            border-radius: 16px;
-            padding: 24px;
+            border-radius: 32px;
+            padding: 30px 22px;
             text-decoration: none;
             color: inherit;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-            transition: transform 0.2s, box-shadow 0.2s;
             display: flex;
             flex-direction: column;
             align-items: center;
             text-align: center;
-            border: 2px solid transparent;
+            position: relative;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
         }
-        .game-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-            border-color: #4dabf7;
+        /* 各科目專屬馬卡龍配色與立體厚底陰影 */
+        .card-chi {
+            border: 4px solid #ff9ebb;
+            box-shadow: 0 8px 0 #ffc2d4;
         }
-        .icon {
-            font-size: 48px;
-            margin-bottom: 14px;
+        .card-chi:hover {
+            transform: translateY(-8px) rotate(-1.5deg);
+            box-shadow: 0 14px 0 #ff9ebb;
         }
-        .tag {
-            font-size: 12px;
-            padding: 4px 10px;
-            border-radius: 20px;
-            font-weight: bold;
+
+        .card-eng {
+            border: 4px solid #80d0ff;
+            box-shadow: 0 8px 0 #bde6ff;
+        }
+        .card-eng:hover {
+            transform: translateY(-8px) rotate(1.5deg);
+            box-shadow: 0 14px 0 #80d0ff;
+        }
+
+        .card-math {
+            border: 4px solid #ffd166;
+            box-shadow: 0 8px 0 #ffe8a3;
+        }
+        .card-math:hover {
+            transform: translateY(-8px) rotate(-1.5deg);
+            box-shadow: 0 14px 0 #ffd166;
+        }
+
+        .card-idea {
+            border: 4px solid #cdb4db;
+            box-shadow: 0 8px 0 #e7d8f0;
+        }
+        .card-idea:hover {
+            transform: translateY(-8px) rotate(1.5deg);
+            box-shadow: 0 14px 0 #cdb4db;
+        }
+
+        /* 點擊下去的按壓手感 */
+        .category-card:active {
+            transform: translateY(2px);
+            box-shadow: 0 3px 0 rgba(0,0,0,0.1);
+        }
+
+        /* 可愛圖示圓形底盤 */
+        .icon-wrap {
+            width: 86px;
+            height: 86px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 46px;
+            margin-bottom: 16px;
+            transition: transform 0.3s ease;
+        }
+        .category-card:hover .icon-wrap {
+            transform: scale(1.12) rotate(6deg);
+        }
+        .bg-chi { background-color: #fff0f5; }
+        .bg-eng { background-color: #eef9ff; }
+        .bg-math { background-color: #fffbeb; }
+        .bg-idea { background-color: #f8f2fc; }
+
+        /* 膠囊小標籤 */
+        .badge {
+            font-size: 13px;
+            padding: 5px 14px;
+            border-radius: 99px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+        .badge-chi { background-color: #ffe5ec; color: #d6336c; }
+        .badge-eng { background-color: #d0ebff; color: #1971c2; }
+        .badge-math { background-color: #fff3bf; color: #d97706; }
+        .badge-idea { background-color: #f3d9fa; color: #862e9c; }
+
+        .category-card h2 {
+            font-size: 24px;
+            font-weight: 700;
             margin-bottom: 10px;
+            color: #4a403a;
         }
-        .tag-chi { background-color: #ffe3e3; color: #c92a2a; }
-        .tag-eng { background-color: #d0ebff; color: #1864ab; }
-        .tag-math { background-color: #fff3bf; color: #e67700; }
-        .tag-idea { background-color: #f3d9fa; color: #862e9c; }
-        .game-card h2 {
-            font-size: 20px;
-            margin-bottom: 8px;
-            color: #212529;
+        .category-card p {
+            font-size: 15px;
+            color: #7f6a5e;
+            line-height: 1.5;
+            font-weight: 500;
         }
-        .game-card p {
-            font-size: 14px;
-            color: #6c757d;
+        /* 底部可愛小提示 */
+        .play-hint {
+            margin-top: 16px;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 12px;
+            background: #f8f9fa;
+            color: #868e96;
+            transition: background 0.2s, color 0.2s;
         }
+        .card-chi:hover .play-hint { background: #ff9ebb; color: #fff; }
+        .card-eng:hover .play-hint { background: #80d0ff; color: #fff; }
+        .card-math:hover .play-hint { background: #ffd166; color: #5c4300; }
+        .card-idea:hover .play-hint { background: #cdb4db; color: #fff; }
     </style>
 </head>
 <body>
 
     <header>
-        <h1>🎮 互動學習遊戲樂園</h1>
-        <p>點擊下方卡片開始挑戰！</p>
+        <h1>🎪 互動學習遊戲樂園 🎈</h1>
+        <p>✨ 選一個喜歡的冒險島，出發去玩吧！ ✨</p>
     </header>
 
-    <main class="game-grid">
+    <main class="category-grid">
         
-        <!-- 遊戲 1：中文 -->
-        <a href="chinese_fill_P1.html" class="game-card">
-            <div class="icon">✍️</div>
-            <span class="tag tag-chi">中文科 (P1)</span>
-            <h2>小一中文填充遊戲</h2>
-            <p>練習詞語搭配與句子填空</p>
+        <!-- 分類 1：中文 -->
+        <a href="chinese.html" class="category-card card-chi">
+            <div class="icon-wrap bg-chi">🧸</div>
+            <span class="badge badge-chi">🌸 語文表達</span>
+            <h2>中文</h2>
+            <p>字詞搭配、句子填空與閱讀理解互動練習</p>
+            <span class="play-hint">出發去玩 ▶</span>
         </a>
 
-        <!-- 遊戲 2：英文 -->
-        <a href="english_pronouns_P1.html" class="game-card">
-            <div class="icon">🔤</div>
-            <span class="tag tag-eng">英文科 (P1)</span>
-            <h2>英文代名詞大挑戰</h2>
-            <p>認識 He / She / It / They 的用法</p>
+        <!-- 分類 2：英文 -->
+        <a href="english.html" class="category-card card-eng">
+            <div class="icon-wrap bg-eng">🚀</div>
+            <span class="badge badge-eng">🌈 外語探索</span>
+            <h2>英文</h2>
+            <p>基礎單字、文法代名詞與句型趣味挑戰</p>
+            <span class="play-hint">Let's Go ▶</span>
         </a>
 
-        <!-- 遊戲 3：數學 -->
-        <a href="bee_maze_P1.html" class="game-card">
-            <div class="icon">🐝</div>
-            <span class="tag tag-math">數學科 (P1)</span>
-            <h2>蜜蜂採蜜倍數迷宮</h2>
-            <p>找出正確的倍數路徑幫助小蜜蜂採蜜</p>
+        <!-- 分類 3：數學 -->
+        <a href="math.html" class="category-card card-math">
+            <div class="icon-wrap bg-math">🐝</div>
+            <span class="badge badge-math">⭐ 邏輯思維</span>
+            <h2>數學</h2>
+            <p>數字規律、倍數迷宮與邏輯思維大冒險</p>
+            <span class="play-hint">開始挑戰 ▶</span>
         </a>
 
-        <!-- 遊戲 4：創意思考（新增） -->
-        <a href="Ideas_Thinking_Card_Machine.html" class="game-card">
-            <div class="icon">🎴</div>
-            <span class="tag tag-idea">創意思考</span>
+        <!-- 分類 4：童言童語抽卡機 -->
+        <a href="Ideas_Thinking_Card_Machine.html" class="category-card card-idea">
+            <div class="icon-wrap bg-idea">🎁</div>
+            <span class="badge badge-idea">🦄 創意思考</span>
             <h2>童言童語抽卡機</h2>
             <p>抽取趣味靈感卡片，激發想像力與表達力</p>
+            <span class="play-hint">抽一張卡 ▶</span>
         </a>
-
-        <!-- 【日後新增遊戲】只要複製上面其中一組 <a href="...">...</a> 貼在這裡，並修改檔名與標題即可！ -->
 
     </main>
 
