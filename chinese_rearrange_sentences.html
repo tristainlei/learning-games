@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中文重組句子大挑戰 - 語文樂園</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Tone.js 製作無外部依賴的歡樂音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 引入 Google Fonts 圓體字型，增加童趣與易讀性 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #FEF9C3; /* 溫暖的淡黃色背景 */
+            background-image: radial-gradient(#FDE047 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 詞語方塊立體按鈕效果 */
+        .word-tile {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
+        }
+        .word-tile:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* 預設無輔助模式下的詞語底色 */
+        .pos-default {
+            background-color: #FFFFFF;
+            border: 2px solid #CBD5E1;
+            color: #1E293B;
+        }
+
+        /* 詞性輔助模式底色 (高對比、柔和護眼色系) */
+        .pos-n { /* 名詞 / 代詞 (人物、事物) - 天空藍 */
+            background-color: #DBEAFE;
+            border: 2px solid #60A5FA;
+            color: #1E3A8A;
+        }
+        .pos-v { /* 動詞 / 動作 - 活力綠 */
+            background-color: #DCFCE7;
+            border: 2px solid #4ADE80;
+            color: #14532D;
+        }
+        .pos-adj { /* 形容詞 / 副詞 / 狀態 - 暖陽橘 */
+            background-color: #FFEDD5;
+            border: 2px solid #FB923C;
+            color: #7C2D12;
+        }
+        .pos-loc { /* 時間 / 地點 / 方位 - 夢幻紫 */
+            background-color: #F3E8FF;
+            border: 2px solid #C084FC;
+            color: #4C1D95;
+        }
+        .pos-func { /* 連詞 / 疑問詞 / 助詞 - 檸檬黃 */
+            background-color: #FEF08A;
+            border: 2px solid #EAB308;
+            color: #713F12;
+        }
+        .pos-punc { /* 標點符號 - 玫瑰粉 */
+            background-color: #FFE4E6;
+            border: 2px solid #FB7185;
+            color: #881337;
+            font-weight: 900;
+        }
+
+        /* 抖動動畫 (答錯時) */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        /* 彈跳動畫 (答對時) */
+        @keyframes pop {
+            0% { transform: scale(0.95); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop {
+            animation: pop 0.35s ease-out;
+        }
+
+        /* 詞性高光提示動畫 */
+        @keyframes highlightPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15); }
+            50% { transform: scale(1.12); box-shadow: 0 0 16px rgba(99, 102, 241, 0.7); }
+        }
+        .animate-highlight {
+            animation: highlightPulse 0.6s ease-in-out 2;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-3 sm:p-6 text-slate-800">
+
+    <!-- 頂部導覽與狀態列 -->
+    <header class="w-full max-w-4xl bg-white/95 backdrop-blur rounded-3xl shadow-md border-4 border-amber-300 p-3 sm:p-4 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- 標題與關卡徽章 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="bg-amber-400 text-white p-2 sm:p-3 rounded-2xl shadow-inner text-xl sm:text-2xl">
+                    ✏️
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-2xl font-black text-amber-800 tracking-wide">重組句子大挑戰</h1>
+                    <p class="text-xs sm:text-sm text-slate-500 font-medium">點擊詞語方塊，排成通順的句子吧！</p>
+                </div>
+            </div>
+
+            <!-- 分數與進度 -->
+            <div class="flex items-center gap-2 sm:gap-4 ml-auto">
+                <div class="bg-amber-50 border-2 border-amber-200 px-3 py-1.5 rounded-2xl flex items-center gap-1.5">
+                    <span class="text-lg">⭐</span>
+                    <span class="font-bold text-amber-700 text-sm sm:text-base">得分：<span id="scoreDisplay">0</span></span>
+                </div>
+                <button onclick="toggleVoiceLang()" id="voiceLangBtn" title="切換朗讀語音" class="bg-purple-100 hover:bg-purple-200 text-purple-800 border-2 border-purple-300 font-bold px-2.5 py-1.5 rounded-2xl text-xs sm:text-sm transition flex items-center gap-1">
+                    <span>🗣️ 粵語</span>
+                </button>
+                <button onclick="openQuestionModal()" class="bg-sky-100 hover:bg-sky-200 text-sky-800 border-2 border-sky-300 font-bold px-3 py-1.5 rounded-2xl text-sm sm:text-base transition flex items-center gap-1">
+                    <span>📋 題目表</span>
+                    <span id="progressBadge" class="bg-sky-500 text-white text-xs px-2 py-0.5 rounded-full">1/60</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 難度切換與詞性輔助功能開關列 -->
+        <div class="mt-3 pt-3 border-t-2 border-dashed border-amber-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <!-- 程度選擇 (單排並排) -->
+            <div class="flex flex-nowrap items-center gap-1 sm:gap-1.5">
+                <button id="btnLevel1" onclick="jumpToLevel(0)" class="px-2 sm:px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition bg-emerald-500 text-white shadow-sm">
+                    🌱 基礎 (1-25)
+                </button>
+                <button id="btnLevel2" onclick="jumpToLevel(25)" class="px-2 sm:px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    🚀 進階 (26-50)
+                </button>
+                <button id="btnLevel3" onclick="jumpToLevel(50)" class="px-2 sm:px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200">
+                    🔥 挑戰 (51-60)
+                </button>
+            </div>
+
+            <!-- 詞性底色輔助開關 (預設關閉) -->
+            <div class="flex items-center gap-2 bg-indigo-50 px-3 py-1.5 rounded-2xl border-2 border-indigo-200">
+                <span class="text-xs sm:text-sm font-bold text-indigo-900">🎨 詞性底色輔助：</span>
+                <button id="posToggleBtn" onclick="togglePosHelper()" aria-label="切換詞性底色輔助" class="relative inline-flex h-6 w-11 items-center rounded-full bg-slate-300 transition-colors focus:outline-none">
+                    <span id="posToggleKnob" class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1"></span>
+                </button>
+                <span id="posToggleLabel" class="text-xs font-bold text-slate-500">關閉</span>
+            </div>
+        </div>
+
+        <!-- 詞性顏色圖例說明 (當輔助開啟時顯示，點擊可高亮對應方塊) -->
+        <div id="posLegend" class="hidden mt-2.5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-xs font-bold transition-all">
+            <span class="text-slate-400 mr-1 hidden sm:inline">點擊標籤找一找：</span>
+            <button onclick="highlightPos('n')" class="px-2.5 py-1 rounded-lg pos-n hover:brightness-95 active:scale-95 transition cursor-pointer">名詞/人物</button>
+            <button onclick="highlightPos('loc')" class="px-2.5 py-1 rounded-lg pos-loc hover:brightness-95 active:scale-95 transition cursor-pointer">時間/地點</button>
+            <button onclick="highlightPos('v')" class="px-2.5 py-1 rounded-lg pos-v hover:brightness-95 active:scale-95 transition cursor-pointer">動詞/動作</button>
+            <button onclick="highlightPos('adj')" class="px-2.5 py-1 rounded-lg pos-adj hover:brightness-95 active:scale-95 transition cursor-pointer">形容/副詞</button>
+            <button onclick="highlightPos('func')" class="px-2.5 py-1 rounded-lg pos-func hover:brightness-95 active:scale-95 transition cursor-pointer">連詞/疑問詞</button>
+            <button onclick="highlightPos('punc')" class="px-2.5 py-1 rounded-lg pos-punc hover:brightness-95 active:scale-95 transition cursor-pointer">標點符號</button>
+        </div>
+    </header>
+
+    <!-- 遊戲主舞台 -->
+    <main class="w-full max-w-4xl flex-1 flex flex-col justify-center gap-4">
+        
+        <!-- 題號與提示標題 -->
+        <div class="bg-white rounded-3xl shadow-lg border-4 border-sky-300 p-4 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2">
+                    <span id="levelTag" class="bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-black px-3 py-1 rounded-full">🌱 基礎</span>
+                    <h2 class="text-lg sm:text-xl font-black text-slate-800">第 <span id="qNumber" class="text-sky-600 text-2xl">1</span> 題</h2>
+                    <span id="solvedBadge" class="hidden bg-emerald-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">✓ 已過關</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="speakCurrentAnswer()" class="text-xs sm:text-sm bg-purple-100 hover:bg-purple-200 text-purple-800 font-bold px-3 py-1.5 rounded-xl border border-purple-300 transition flex items-center gap-1">
+                        🔊 朗讀我的句子
+                    </button>
+                    <button onclick="showNextStepHint()" class="text-xs sm:text-sm bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold px-3 py-1.5 rounded-xl border border-amber-300 transition flex items-center gap-1">
+                        💡 提示下一個詞
+                    </button>
+                </div>
+            </div>
+
+            <!-- 作答區 (玩家排列句子的地方) -->
+            <div class="mb-2 text-xs sm:text-sm font-bold text-slate-500 flex justify-between items-center">
+                <span>👇 你的句子（點擊方塊可放回下面）：</span>
+                <button onclick="resetCurrentQuestion()" class="text-rose-500 hover:text-rose-700 underline text-xs font-bold">全部重排</button>
+            </div>
+            
+            <div id="answerZone" class="min-h-[84px] sm:min-h-[96px] bg-sky-50/80 border-3 border-dashed border-sky-300 rounded-2xl p-3 flex flex-wrap items-center gap-2 sm:gap-2.5 transition-all">
+                <!-- 動態插入已選詞語 -->
+            </div>
+
+            <!-- 即時訊息回饋區 (取代 alert) -->
+            <div id="feedbackBox" class="mt-3 min-h-[36px] flex items-center justify-center rounded-xl text-sm sm:text-base font-bold px-4 py-1.5 transition-all opacity-0">
+                <!-- 顯示答對或答錯提示 -->
+            </div>
+
+            <!-- 詞語庫區 (打亂的詞語) -->
+            <div class="mt-3 mb-2 text-xs sm:text-sm font-bold text-slate-500">
+                🧩 備選詞語（請按順序點擊）：
+            </div>
+            <div id="bankZone" class="min-h-[84px] sm:min-h-[96px] bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                <!-- 動態插入打亂詞語 -->
+            </div>
+
+            <!-- 底部操作按鈕列 -->
+            <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+                <button id="prevBtn" onclick="prevQuestion()" class="px-4 py-2.5 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 transition disabled:opacity-40 text-sm sm:text-base">
+                    ⬅️ 上一題
+                </button>
+
+                <div class="flex items-center gap-2 sm:gap-3 mx-auto">
+                    <button id="checkBtn" onclick="checkAnswer()" class="px-6 sm:px-8 py-3 rounded-2xl font-black text-white bg-emerald-500 hover:bg-emerald-600 shadow-[0_4px_0_#059669] active:translate-y-1 active:shadow-none transition text-base sm:text-lg flex items-center gap-2">
+                        <span>✅ 檢查答案</span>
+                    </button>
+                    <button id="nextBtn" onclick="nextQuestion()" class="hidden px-6 sm:px-8 py-3 rounded-2xl font-black text-white bg-sky-500 hover:bg-sky-600 shadow-[0_4px_0_#0284C7] active:translate-y-1 active:shadow-none transition text-base sm:text-lg flex items-center gap-2">
+                        <span>下一題 ➡️</span>
+                    </button>
+                </div>
+
+                <button onclick="skipQuestion()" class="px-4 py-2.5 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 transition text-sm sm:text-base">
+                    跳過 ⏭️
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 頁尾版權與小貼士 -->
+    <footer class="w-full max-w-4xl text-center text-xs text-slate-500 mt-4 pb-2">
+        💡 小貼士：開啟「詞性底色輔助」後，觀察顏色規律（例如：<span class="text-blue-700 font-bold">藍色人物</span> ＋ <span class="text-purple-700 font-bold">紫色地點</span> ＋ <span class="text-green-700 font-bold">綠色動作</span> ＋ <span class="text-rose-700 font-bold">粉色標點</span>），更容易排出正確句子喔！
+    </footer>
+
+    <!-- 題目總覽彈出視窗 (Modal) -->
+    <div id="questionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl border-4 border-amber-300 max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-4 bg-amber-100 border-b-2 border-amber-200 flex items-center justify-between">
+                <h3 class="text-lg sm:text-xl font-black text-amber-900">📋 全部 60 題闖關地圖</h3>
+                <button onclick="closeQuestionModal()" class="bg-white hover:bg-rose-100 text-slate-700 hover:text-rose-600 w-8 h-8 rounded-full font-black flex items-center justify-center shadow">✕</button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-4">
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="font-black text-emerald-700 text-sm">🌱 基礎（第 1 - 25 題）</h4>
+                        <span id="level1Stats" class="text-xs font-bold text-slate-500">完成：0/25</span>
+                    </div>
+                    <div id="gridLevel1" class="grid grid-cols-5 sm:grid-cols-8 gap-2"></div>
+                </div>
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="font-black text-indigo-700 text-sm">🚀 進階（第 26 - 50 題）</h4>
+                        <span id="level2Stats" class="text-xs font-bold text-slate-500">完成：0/25</span>
+                    </div>
+                    <div id="gridLevel2" class="grid grid-cols-5 sm:grid-cols-8 gap-2"></div>
+                </div>
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="font-black text-rose-700 text-sm">🔥 挑戰（第 51 - 60 題）</h4>
+                        <span id="level3Stats" class="text-xs font-bold text-slate-500">完成：0/10</span>
+                    </div>
+                    <div id="gridLevel3" class="grid grid-cols-5 sm:grid-cols-8 gap-2"></div>
+                </div>
+            </div>
+            <div class="p-3 bg-slate-50 border-t flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <span>綠色代表已完成過關，點擊數字可直接跳轉題目！</span>
+                <button onclick="resetAllProgress()" class="text-rose-500 hover:text-rose-700 font-bold underline">清除所有過關紀錄</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 詞性代碼說明 (pos):
+         * 'n'    : 名詞 / 代詞 (人物、動物、物品)
+         * 'v'    : 動詞 / 動作
+         * 'adj'  : 形容詞 / 副詞 / 狀態
+         * 'loc'  : 時間 / 地點 / 方位
+         * 'func' : 連詞 / 疑問詞 / 助詞 / 介詞
+         * 'punc' : 標點符號
+         */
+
+        // 完整 50 題資料庫 (含標準答案順序與允許多重正確答案)
+        const questionsData = [
+            // --- 第一部分：基礎篇 (1-25) ---
+            { id: 1, level: 1, words: [
+                { t: "小鳥", pos: "n" }, { t: "在樹上", pos: "loc" }, { t: "唱歌", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["小鳥在樹上唱歌。"] },
+            { id: 2, level: 1, words: [
+                { t: "小羊", pos: "n" }, { t: "在草地上", pos: "loc" }, { t: "吃草", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["小羊在草地上吃草。"] },
+            { id: 3, level: 1, words: [
+                { t: "今天的", pos: "loc" }, { t: "天氣", pos: "n" }, { t: "很", pos: "adj" }, { t: "好嗎", pos: "func" }, { t: "？", pos: "punc" }
+            ], alts: ["今天的天氣很好嗎？"] },
+            { id: 4, level: 1, words: [
+                { t: "妹妹", pos: "n" }, { t: "喜歡", pos: "v" }, { t: "畫畫", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["妹妹喜歡畫畫。"] },
+            { id: 5, level: 1, words: [
+                { t: "我", pos: "n" }, { t: "每天", pos: "loc" }, { t: "都要", pos: "func" }, { t: "刷牙", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["我每天都要刷牙。", "每天我都要刷牙。"] },
+            { id: 6, level: 1, words: [
+                { t: "這是", pos: "func" }, { t: "你的", pos: "n" }, { t: "書包", pos: "n" }, { t: "嗎", pos: "func" }, { t: "？", pos: "punc" }
+            ], alts: ["這是你的書包嗎？"] },
+            { id: 7, level: 1, words: [
+                { t: "小魚", pos: "n" }, { t: "在水裏", pos: "loc" }, { t: "游來游去", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["小魚在水裏游來游去。"] },
+            { id: 8, level: 1, words: [
+                { t: "爸爸", pos: "n" }, { t: "正在", pos: "adj" }, { t: "看報紙", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["爸爸正在看報紙。"] },
+            { id: 9, level: 1, words: [
+                { t: "誰", pos: "func" }, { t: "在", pos: "func" }, { t: "敲門", pos: "v" }, { t: "？", pos: "punc" }
+            ], alts: ["誰在敲門？"] },
+            { id: 10, level: 1, words: [
+                { t: "太陽", pos: "n" }, { t: "公公", pos: "n" }, { t: "出來了", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["太陽公公出來了。"] },
+            { id: 11, level: 1, words: [
+                { t: "公園裏", pos: "loc" }, { t: "有", pos: "v" }, { t: "很多", pos: "adj" }, { t: "花朵", pos: "n" }, { t: "。", pos: "punc" }
+            ], alts: ["公園裏有很多花朵。"] },
+            { id: 12, level: 1, words: [
+                { t: "我們", pos: "n" }, { t: "一起", pos: "adj" }, { t: "去上學", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["我們一起去上學。"] },
+            { id: 13, level: 1, words: [
+                { t: "媽媽", pos: "n" }, { t: "去了", pos: "v" }, { t: "哪裏", pos: "func" }, { t: "？", pos: "punc" }
+            ], alts: ["媽媽去了哪裏？"] },
+            { id: 14, level: 1, words: [
+                { t: "哥哥", pos: "n" }, { t: "在操場上", pos: "loc" }, { t: "踢足球", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["哥哥在操場上踢足球。"] },
+            { id: 15, level: 1, words: [
+                { t: "紅紅的", pos: "adj" }, { t: "蘋果", pos: "n" }, { t: "很甜", pos: "adj" }, { t: "。", pos: "punc" }
+            ], alts: ["紅紅的蘋果很甜。"] },
+            { id: 16, level: 1, words: [
+                { t: "你", pos: "n" }, { t: "喜歡", pos: "v" }, { t: "吃西瓜", pos: "v" }, { t: "嗎", pos: "func" }, { t: "？", pos: "punc" }
+            ], alts: ["你喜歡吃西瓜嗎？"] },
+            { id: 17, level: 1, words: [
+                { t: "老師", pos: "n" }, { t: "講故事", pos: "v" }, { t: "給我們聽", pos: "func" }, { t: "。", pos: "punc" }
+            ], alts: ["老師講故事給我們聽。"] },
+            { id: 18, level: 1, words: [
+                { t: "小貓", pos: "n" }, { t: "在沙發上", pos: "loc" }, { t: "睡覺", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["小貓在沙發上睡覺。"] },
+            { id: 19, level: 1, words: [
+                { t: "蝴蝶", pos: "n" }, { t: "在花叢中", pos: "loc" }, { t: "飛來飛去", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["蝴蝶在花叢中飛來飛去。"] },
+            { id: 20, level: 1, words: [
+                { t: "明天", pos: "loc" }, { t: "是", pos: "v" }, { t: "星期幾", pos: "func" }, { t: "？", pos: "punc" }
+            ], alts: ["明天是星期幾？"] },
+            { id: 21, level: 1, words: [
+                { t: "奶奶", pos: "n" }, { t: "去市場", pos: "loc" }, { t: "買菜", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["奶奶去市場買菜。"] },
+            { id: 22, level: 1, words: [
+                { t: "同學們", pos: "n" }, { t: "在課室裏", pos: "loc" }, { t: "認真地", pos: "adj" }, { t: "寫字", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["同學們在課室裏認真地寫字。"] },
+            { id: 23, level: 1, words: [
+                { t: "小弟弟", pos: "n" }, { t: "為什麼", pos: "func" }, { t: "哭了", pos: "v" }, { t: "？", pos: "punc" }
+            ], alts: ["小弟弟為什麼哭了？", "為什麼小弟弟哭了？"] },
+            { id: 24, level: 1, words: [
+                { t: "爺爺", pos: "n" }, { t: "每天早上", pos: "loc" }, { t: "都會", pos: "func" }, { t: "澆花", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["爺爺每天早上都會澆花。", "每天早上爺爺都會澆花。"] },
+            { id: 25, level: 1, words: [
+                { t: "我們", pos: "n" }, { t: "應該", pos: "func" }, { t: "幫助", pos: "v" }, { t: "別人", pos: "n" }, { t: "。", pos: "punc" }
+            ], alts: ["我們應該幫助別人。"] },
+
+            // --- 第二部分：進階篇 (26-50) ---
+            { id: 26, level: 2, words: [
+                { t: "放學後", pos: "loc" }, { t: "，", pos: "punc" }, { t: "我", pos: "n" }, { t: "回家做功課", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["放學後，我回家做功課。"] },
+            { id: 27, level: 2, words: [
+                { t: "下雨了", pos: "v" }, { t: "，", pos: "punc" }, { t: "你", pos: "n" }, { t: "記得要", pos: "func" }, { t: "帶雨傘", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["下雨了，你記得要帶雨傘。"] },
+            { id: 28, level: 2, words: [
+                { t: "早上", pos: "loc" }, { t: "，", pos: "punc" }, { t: "太陽", pos: "n" }, { t: "從東方", pos: "loc" }, { t: "升起來", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["早上，太陽從東方升起來。"] },
+            { id: 29, level: 2, words: [
+                { t: "肚子餓了", pos: "adj" }, { t: "，", pos: "punc" }, { t: "弟弟", pos: "n" }, { t: "想", pos: "func" }, { t: "吃麵包", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["肚子餓了，弟弟想吃麵包。"] },
+            { id: 30, level: 2, words: [
+                { t: "星期天", pos: "loc" }, { t: "，", pos: "punc" }, { t: "我們", pos: "n" }, { t: "去動物園", pos: "v" }, { t: "好嗎", pos: "func" }, { t: "？", pos: "punc" }
+            ], alts: ["星期天，我們去動物園好嗎？"] },
+            { id: 31, level: 2, words: [
+                { t: "刮大風了", pos: "v" }, { t: "，", pos: "punc" }, { t: "媽媽", pos: "n" }, { t: "趕快", pos: "adj" }, { t: "關好窗戶", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["刮大風了，媽媽趕快關好窗戶。"] },
+            { id: 32, level: 2, words: [
+                { t: "春天到了", pos: "loc" }, { t: "，", pos: "punc" }, { t: "柳樹", pos: "n" }, { t: "長出了", pos: "v" }, { t: "綠葉", pos: "n" }, { t: "。", pos: "punc" }
+            ], alts: ["春天到了，柳樹長出了綠葉。"] },
+            { id: 33, level: 2, words: [
+                { t: "今天", pos: "loc" }, { t: "，", pos: "punc" }, { t: "小明", pos: "n" }, { t: "為什麼", pos: "func" }, { t: "生病了", pos: "v" }, { t: "？", pos: "punc" }
+            ], alts: ["今天，小明為什麼生病了？", "今天，為什麼小明生病了？"] },
+            { id: 34, level: 2, words: [
+                { t: "晚飯後", pos: "loc" }, { t: "，", pos: "punc" }, { t: "一家人", pos: "n" }, { t: "去公園", pos: "loc" }, { t: "散步", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["晚飯後，一家人去公園散步。"] },
+            { id: 35, level: 2, words: [
+                { t: "雖然", pos: "func" }, { t: "很累", pos: "adj" }, { t: "，", pos: "punc" }, { t: "但是", pos: "func" }, { t: "我", pos: "n" }, { t: "很開心", pos: "adj" }, { t: "。", pos: "punc" }
+            ], alts: ["雖然很累，但是我很開心。", "我雖然很累，但是很開心。"] },
+            { id: 36, level: 2, words: [
+                { t: "天空", pos: "n" }, { t: "烏雲密布", pos: "adj" }, { t: "，", pos: "punc" }, { t: "快要", pos: "adj" }, { t: "下大雨了", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["天空烏雲密布，快要下大雨了。"] },
+            { id: 37, level: 2, words: [
+                { t: "生日", pos: "n" }, { t: "到了", pos: "v" }, { t: "，", pos: "punc" }, { t: "媽媽", pos: "n" }, { t: "買了一個", pos: "v" }, { t: "大蛋糕", pos: "n" }, { t: "。", pos: "punc" }
+            ], alts: ["生日到了，媽媽買了一個大蛋糕。"] },
+            { id: 38, level: 2, words: [
+                { t: "我們要", pos: "n" }, { t: "努力讀書", pos: "v" }, { t: "，", pos: "punc" }, { t: "才能", pos: "func" }, { t: "取得好成績", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["我們要努力讀書，才能取得好成績。"] },
+            { id: 39, level: 2, words: [
+                { t: "公園裏", pos: "loc" }, { t: "有紅花", pos: "v" }, { t: "，", pos: "punc" }, { t: "還有", pos: "func" }, { t: "綠油油的草地", pos: "n" }, { t: "。", pos: "punc" }
+            ], alts: ["公園裏有紅花，還有綠油油的草地。"] },
+            { id: 40, level: 2, words: [
+                { t: "你的", pos: "n" }, { t: "鉛筆盒", pos: "n" }, { t: "，", pos: "punc" }, { t: "放在", pos: "v" }, { t: "哪裏了", pos: "func" }, { t: "？", pos: "punc" }
+            ], alts: ["你的鉛筆盒，放在哪裏了？"] },
+            { id: 41, level: 2, words: [
+                { t: "因為", pos: "func" }, { t: "交通擠塞", pos: "adj" }, { t: "，", pos: "punc" }, { t: "所以", pos: "func" }, { t: "爸爸遲到了", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["因為交通擠塞，所以爸爸遲到了。"] },
+            { id: 42, level: 2, words: [
+                { t: "老師", pos: "n" }, { t: "走進課室", pos: "v" }, { t: "，", pos: "punc" }, { t: "同學們", pos: "n" }, { t: "立刻", pos: "adj" }, { t: "安靜下來", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["老師走進課室，同學們立刻安靜下來。"] },
+            { id: 43, level: 2, words: [
+                { t: "冬天來了", pos: "loc" }, { t: "，", pos: "punc" }, { t: "天氣", pos: "n" }, { t: "很冷", pos: "adj" }, { t: "，", pos: "punc" }, { t: "大家要", pos: "n" }, { t: "多穿衣服", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["冬天來了，天氣很冷，大家要多穿衣服。"] },
+            { id: 44, level: 2, words: [
+                { t: "吃飯前", pos: "loc" }, { t: "，", pos: "punc" }, { t: "我們", pos: "n" }, { t: "要把雙手", pos: "n" }, { t: "洗乾淨", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["吃飯前，我們要把雙手洗乾淨。"] },
+            { id: 45, level: 2, words: [
+                { t: "動物園裏", pos: "loc" }, { t: "有", pos: "v" }, { t: "大象", pos: "n" }, { t: "，", pos: "punc" }, { t: "還有", pos: "func" }, { t: "長頸鹿", pos: "n" }, { t: "。", pos: "punc" }
+            ], alts: ["動物園裏有大象，還有長頸鹿。", "動物園裏有長頸鹿，還有大象。"] },
+            { id: 46, level: 2, words: [
+                { t: "找不到", pos: "v" }, { t: "媽媽", pos: "n" }, { t: "，", pos: "punc" }, { t: "小女孩", pos: "n" }, { t: "著急地", pos: "adj" }, { t: "哭了嗎", pos: "v" }, { t: "？", pos: "punc" }
+            ], alts: ["找不到媽媽，小女孩著急地哭了嗎？"] },
+            { id: 47, level: 2, words: [
+                { t: "只要", pos: "func" }, { t: "肯努力", pos: "v" }, { t: "，", pos: "punc" }, { t: "你", pos: "n" }, { t: "一定", pos: "adj" }, { t: "會成功的", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["只要肯努力，你一定會成功的。"] },
+            { id: 48, level: 2, words: [
+                { t: "週末", pos: "loc" }, { t: "的時候", pos: "loc" }, { t: "，", pos: "punc" }, { t: "你", pos: "n" }, { t: "喜歡", pos: "v" }, { t: "做什麼活動", pos: "v" }, { t: "？", pos: "punc" }
+            ], alts: ["週末的時候，你喜歡做什麼活動？"] },
+            { id: 49, level: 2, words: [
+                { t: "聽到", pos: "v" }, { t: "上課鈴聲", pos: "n" }, { t: "，", pos: "punc" }, { t: "大家", pos: "n" }, { t: "排好隊", pos: "v" }, { t: "走進課室", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["聽到上課鈴聲，大家排好隊走進課室。"] },
+            { id: 50, level: 2, words: [
+                { t: "保護環境", pos: "v" }, { t: "是", pos: "v" }, { t: "人人的責任", pos: "n" }, { t: "，", pos: "punc" }, { t: "我們", pos: "n" }, { t: "要愛護地球", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["保護環境是人人的責任，我們要愛護地球。"] },
+
+            // --- 第三部分：挑戰篇 (51-60) ---
+            { id: 51, level: 3, words: [
+                { t: "小美", pos: "n" }, { t: "一邊", pos: "func" }, { t: "聽著輕快的音樂", pos: "v" }, { t: "，", pos: "punc" }, { t: "一邊", pos: "func" }, { t: "開心地", pos: "adj" }, { t: "畫圖畫", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["小美一邊聽著輕快的音樂，一邊開心地畫圖畫。", "小美一邊開心地畫圖畫，一邊聽著輕快的音樂。"] },
+            { id: 52, level: 3, words: [
+                { t: "如果", pos: "func" }, { t: "明天", pos: "loc" }, { t: "天氣晴朗", pos: "adj" }, { t: "，", pos: "punc" }, { t: "爸爸", pos: "n" }, { t: "就", pos: "func" }, { t: "帶我們去郊外野餐", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["如果明天天氣晴朗，爸爸就帶我們去郊外野餐。", "明天如果天氣晴朗，爸爸就帶我們去郊外野餐。"] },
+            { id: 53, level: 3, words: [
+                { t: "這隻小狗", pos: "n" }, { t: "不但", pos: "func" }, { t: "長得十分可愛", pos: "adj" }, { t: "，", pos: "punc" }, { t: "而且", pos: "func" }, { t: "還會幫主人拿報紙", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["這隻小狗不但長得十分可愛，而且還會幫主人拿報紙。"] },
+            { id: 54, level: 3, words: [
+                { t: "春風", pos: "n" }, { t: "輕輕地", pos: "adj" }, { t: "吹過大地", pos: "v" }, { t: "，", pos: "punc" }, { t: "五顏六色的花朵", pos: "n" }, { t: "都", pos: "func" }, { t: "露出了笑臉", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["春風輕輕地吹過大地，五顏六色的花朵都露出了笑臉。"] },
+            { id: 55, level: 3, words: [
+                { t: "每當", pos: "func" }, { t: "遇到困難的時候", pos: "loc" }, { t: "，", pos: "punc" }, { t: "你", pos: "n" }, { t: "會怎麼", pos: "func" }, { t: "鼓勵自己", pos: "v" }, { t: "呢", pos: "func" }, { t: "？", pos: "punc" }
+            ], alts: ["每當遇到困難的時候，你會怎麼鼓勵自己呢？"] },
+            { id: 56, level: 3, words: [
+                { t: "圖書館裏", pos: "loc" }, { t: "非常安靜", pos: "adj" }, { t: "，", pos: "punc" }, { t: "同學們", pos: "n" }, { t: "都在", pos: "func" }, { t: "專心致志地", pos: "adj" }, { t: "閱讀故事書", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["圖書館裏非常安靜，同學們都在專心致志地閱讀故事書。"] },
+            { id: 57, level: 3, words: [
+                { t: "為了", pos: "func" }, { t: "準備這次歌唱比賽", pos: "v" }, { t: "，", pos: "punc" }, { t: "姐姐", pos: "n" }, { t: "每天放學後", pos: "loc" }, { t: "都", pos: "func" }, { t: "認真地練習", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["為了準備這次歌唱比賽，姐姐每天放學後都認真地練習。"] },
+            { id: 58, level: 3, words: [
+                { t: "雨過天晴後", pos: "loc" }, { t: "，", pos: "punc" }, { t: "天邊", pos: "loc" }, { t: "出現了一道", pos: "v" }, { t: "美麗的彩虹", pos: "n" }, { t: "，", pos: "punc" }, { t: "真是漂亮極了", pos: "adj" }, { t: "。", pos: "punc" }
+            ], alts: ["雨過天晴後，天邊出現了一道美麗的彩虹，真是漂亮極了。"] },
+            { id: 59, level: 3, words: [
+                { t: "我們", pos: "n" }, { t: "一走進", pos: "v" }, { t: "熱鬧的遊樂場", pos: "loc" }, { t: "，", pos: "punc" }, { t: "就", pos: "func" }, { t: "聽見了", pos: "v" }, { t: "陣陣歡笑聲", pos: "n" }, { t: "。", pos: "punc" }
+            ], alts: ["我們一走進熱鬧的遊樂場，就聽見了陣陣歡笑聲。"] },
+            { id: 60, level: 3, words: [
+                { t: "只要", pos: "func" }, { t: "大家", pos: "n" }, { t: "團結一致", pos: "adj" }, { t: "、", pos: "punc" }, { t: "互相幫助", pos: "v" }, { t: "，", pos: "punc" }, { t: "就", pos: "func" }, { t: "沒有解決不了的難題", pos: "v" }, { t: "。", pos: "punc" }
+            ], alts: ["只要大家團結一致、互相幫助，就沒有解決不了的難題。"] }
+        ];
+
+        // 遊戲狀態變數
+        let currentIndex = 0;
+        let score = 0;
+        let posHelperEnabled = false; // 預設關閉詞性底色輔助
+        let completedSet = new Set(); // 記錄已答對的題號
+        let currentBank = [];   // 備選區的詞語物件陣列
+        let currentAnswer = []; // 作答區的詞語物件陣列
+        let audioInitialized = false;
+        let voiceLang = 'zh-HK'; // 預設粵語朗讀，可切換 'zh-TW' 國語
+
+        // 讀取本地儲存進度
+        function loadProgress() {
+            try {
+                const saved = localStorage.getItem('sentenceGameProgress_v1');
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    score = data.score || 0;
+                    completedSet = new Set(data.completed || []);
+                    document.getElementById('scoreDisplay').textContent = score;
+                }
+            } catch (e) {}
+        }
+
+        // 儲存本地進度
+        function saveProgress() {
+            try {
+                localStorage.setItem('sentenceGameProgress_v1', JSON.stringify({
+                    score: score,
+                    completed: Array.from(completedSet)
+                }));
+            } catch (e) {}
+        }
+
+        // 重設所有進度 (使用兩段式按鈕確認，避免使用 confirm)
+        let resetConfirmTimer = null;
+        function resetAllProgress() {
+            const btn = event.target;
+            if (btn.dataset.confirming !== 'true') {
+                btn.dataset.confirming = 'true';
+                btn.textContent = '確定要清除嗎？再按一次確認';
+                resetConfirmTimer = setTimeout(() => {
+                    btn.dataset.confirming = 'false';
+                    btn.textContent = '清除所有過關紀錄';
+                }, 3000);
+                return;
+            }
+            clearTimeout(resetConfirmTimer);
+            btn.dataset.confirming = 'false';
+            btn.textContent = '清除所有過關紀錄';
+            score = 0;
+            completedSet.clear();
+            document.getElementById('scoreDisplay').textContent = 0;
+            saveProgress();
+            openQuestionModal();
+            loadQuestion(0);
+        }
+
+        // 切換語音語言 (粵語 / 普通話)
+        function toggleVoiceLang() {
+            const btn = document.getElementById('voiceLangBtn');
+            if (voiceLang === 'zh-HK') {
+                voiceLang = 'zh-TW';
+                btn.innerHTML = '<span>🗣️ 國語</span>';
+            } else {
+                voiceLang = 'zh-HK';
+                btn.innerHTML = '<span>🗣️ 粵語</span>';
+            }
+            playSound('click');
+        }
+
+        // 語音朗讀功能
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            // 移除標點符號讓朗讀更自然，保留逗號作停頓
+            const cleanText = text.replace(/[。？]/g, '');
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = voiceLang;
+            utterance.rate = 0.85; // 適合低年級的清晰語速
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function speakCurrentAnswer() {
+            if (currentAnswer.length === 0) {
+                showFeedback('💡 先把詞語方塊排上去，我就能幫你讀出來囉！', 'info');
+                return;
+            }
+            const text = currentAnswer.map(w => w.t).join('');
+            speakText(text);
+        }
+
+        // 點擊詞性標籤高亮對應詞語
+        function highlightPos(posType) {
+            playSound('click');
+            const tiles = document.querySelectorAll(`.pos-${posType}`);
+            tiles.forEach(tile => {
+                tile.classList.remove('animate-highlight');
+                void tile.offsetWidth; // 觸發重繪以重新播放動畫
+                tile.classList.add('animate-highlight');
+            });
+        }
+
+        // 初始化音效 (Tone.js)
+        let synth;
+        function initAudio() {
+            if (!audioInitialized && typeof Tone !== 'undefined') {
+                Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+                audioInitialized = true;
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                if (!synth) return;
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "32n", now);
+                } else if (type === 'remove') {
+                    synth.triggerAttackRelease("A4", "32n", now);
+                } else if (type === 'success') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "16n", now);
+                    synth.triggerAttackRelease(["C6"], "8n", now + 0.15);
+                } else if (type === 'error') {
+                    synth.triggerAttackRelease(["E3", "Bb3"], "8n", now);
+                }
+            } catch (e) {
+                // 忽略瀏覽器音效阻擋錯誤
+            }
+        }
+
+        // 洗牌演算法 (確保打亂後不會剛好跟正確答案一模一樣)
+        function shuffleWords(wordsArray) {
+            let arr = wordsArray.map((item, idx) => ({ ...item, uid: idx }));
+            if (arr.length <= 1) return arr;
+            let originalStr = arr.map(w => w.t).join('');
+            let attempts = 0;
+            do {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+                attempts++;
+            } while (arr.map(w => w.t).join('') === originalStr && attempts < 10);
+            return arr;
+        }
+
+        // 載入指定題目
+        function loadQuestion(index) {
+            currentIndex = index;
+            const q = questionsData[currentIndex];
+            
+            // 重設狀態
+            currentBank = shuffleWords(q.words);
+            currentAnswer = [];
+
+            // 更新頂部 UI
+            document.getElementById('qNumber').textContent = q.id;
+            document.getElementById('progressBadge').textContent = `${q.id}/60`;
+            
+            const solvedBadge = document.getElementById('solvedBadge');
+            if (completedSet.has(q.id)) {
+                solvedBadge.classList.remove('hidden');
+            } else {
+                solvedBadge.classList.add('hidden');
+            }
+
+            const levelTag = document.getElementById('levelTag');
+            const btnLevel1 = document.getElementById('btnLevel1');
+            const btnLevel2 = document.getElementById('btnLevel2');
+            const btnLevel3 = document.getElementById('btnLevel3');
+
+            const inactiveBtnClass = "px-2 sm:px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition bg-slate-100 text-slate-600 hover:bg-slate-200";
+            btnLevel1.className = inactiveBtnClass;
+            btnLevel2.className = inactiveBtnClass;
+            btnLevel3.className = inactiveBtnClass;
+
+            if (q.level === 1) {
+                levelTag.textContent = "🌱 基礎";
+                levelTag.className = "bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-black px-3 py-1 rounded-full";
+                btnLevel1.className = "px-2 sm:px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition bg-emerald-500 text-white shadow-sm";
+            } else if (q.level === 2) {
+                levelTag.textContent = "🚀 進階";
+                levelTag.className = "bg-indigo-100 text-indigo-800 text-xs sm:text-sm font-black px-3 py-1 rounded-full";
+                btnLevel2.className = "px-2 sm:px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition bg-indigo-500 text-white shadow-sm";
+            } else {
+                levelTag.textContent = "🔥 挑戰";
+                levelTag.className = "bg-rose-100 text-rose-800 text-xs sm:text-sm font-black px-3 py-1 rounded-full";
+                btnLevel3.className = "px-2 sm:px-2.5 py-1.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition bg-rose-500 text-white shadow-sm";
+            }
+
+            // 按鈕狀態
+            document.getElementById('prevBtn').disabled = (currentIndex === 0);
+            document.getElementById('checkBtn').classList.remove('hidden');
+            document.getElementById('nextBtn').classList.add('hidden');
+            
+            hideFeedback();
+            renderZones();
+        }
+
+        // 渲染作答區與備選區
+        function renderZones() {
+            const answerZone = document.getElementById('answerZone');
+            const bankZone = document.getElementById('bankZone');
+            
+            answerZone.innerHTML = '';
+            bankZone.innerHTML = '';
+
+            // 渲染作答區
+            if (currentAnswer.length === 0) {
+                answerZone.innerHTML = `<span class="text-sky-400/80 text-sm font-bold mx-auto pointer-events-none">請點擊下方的詞語方塊排成句子...</span>`;
+            } else {
+                currentAnswer.forEach((wordObj, idx) => {
+                    const btn = createWordButton(wordObj, () => moveToBank(idx));
+                    answerZone.appendChild(btn);
+                });
+            }
+
+            // 渲染備選區
+            currentBank.forEach((wordObj, idx) => {
+                const btn = createWordButton(wordObj, () => moveToAnswer(idx));
+                bankZone.appendChild(btn);
+            });
+        }
+
+        // 建立詞語按鈕 DOM
+        function createWordButton(wordObj, onClickHandler) {
+            const btn = document.createElement('button');
+            const posClass = posHelperEnabled ? `pos-${wordObj.pos}` : 'pos-default';
+            btn.dataset.pos = wordObj.pos;
+            btn.className = `word-tile ${posClass} px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl text-base sm:text-xl font-bold cursor-pointer select-none`;
+            btn.textContent = wordObj.t;
+            btn.onclick = onClickHandler;
+            return btn;
+        }
+
+        // 從備選區移至作答區
+        function moveToAnswer(bankIndex) {
+            playSound('click');
+            hideFeedback();
+            const [selected] = currentBank.splice(bankIndex, 1);
+            currentAnswer.push(selected);
+            renderZones();
+        }
+
+        // 從作答區移回備選區
+        function moveToBank(answerIndex) {
+            playSound('remove');
+            hideFeedback();
+            const [removed] = currentAnswer.splice(answerIndex, 1);
+            currentBank.push(removed);
+            document.getElementById('checkBtn').classList.remove('hidden');
+            document.getElementById('nextBtn').classList.add('hidden');
+            renderZones();
+        }
+
+        // 全部重排目前題目
+        function resetCurrentQuestion() {
+            playSound('remove');
+            hideFeedback();
+            currentBank = [...currentBank, ...currentAnswer];
+            currentAnswer = [];
+            document.getElementById('checkBtn').classList.remove('hidden');
+            document.getElementById('nextBtn').classList.add('hidden');
+            renderZones();
+        }
+
+        // 漸進式提示下一個正確詞語
+        function showNextStepHint() {
+            const q = questionsData[currentIndex];
+            const standardWords = q.words;
+            
+            // 找出目前作答區從頭開始連續正確的長度
+            let validPrefixLen = 0;
+            for (let i = 0; i < currentAnswer.length; i++) {
+                if (i < standardWords.length && currentAnswer[i].t === standardWords[i].t) {
+                    validPrefixLen++;
+                } else {
+                    break;
+                }
+            }
+
+            if (validPrefixLen >= standardWords.length) {
+                showFeedback('✨ 你的句子已經完全排好囉，快按「檢查答案」吧！', 'info');
+                return;
+            }
+
+            // 保留正確的前綴，將後面排錯的詞放回備選區
+            const validPrefix = currentAnswer.slice(0, validPrefixLen);
+            const wrongSuffix = currentAnswer.slice(validPrefixLen);
+            let pool = [...wrongSuffix, ...currentBank];
+
+            // 從剩餘詞池中找出下一個正確詞語
+            const nextExpectedWord = standardWords[validPrefixLen];
+            const targetIdx = pool.findIndex(w => w.t === nextExpectedWord.t);
+
+            if (targetIdx !== -1) {
+                const [nextObj] = pool.splice(targetIdx, 1);
+                currentAnswer = [...validPrefix, nextObj];
+                currentBank = pool;
+                playSound('click');
+                renderZones();
+                showFeedback(`💡 提示：第 ${validPrefixLen + 1} 個位置應該放「${nextExpectedWord.t}」喔！`, 'info');
+            }
+        }
+
+        // 檢查答案
+        function checkAnswer() {
+            const q = questionsData[currentIndex];
+            
+            if (currentBank.length > 0) {
+                playSound('error');
+                showFeedback('⚠️ 還有詞語方塊沒有放上去喔！請把所有詞語和標點都排進去。', 'warning');
+                triggerShake();
+                return;
+            }
+
+            const userSentence = currentAnswer.map(w => w.t).join('');
+            const isCorrect = q.alts.includes(userSentence);
+
+            if (isCorrect) {
+                playSound('success');
+                speakText(userSentence); // 答對時自動朗讀句子鼓勵
+                if (!completedSet.has(q.id)) {
+                    completedSet.add(q.id);
+                    score += 10;
+                    document.getElementById('scoreDisplay').textContent = score;
+                    saveProgress();
+                }
+                document.getElementById('solvedBadge').classList.remove('hidden');
+                
+                showFeedback(`🎉 太棒了！完全正確：「${userSentence}」`, 'success');
+                document.getElementById('answerZone').classList.add('animate-pop');
+                setTimeout(() => document.getElementById('answerZone').classList.remove('animate-pop'), 400);
+
+                document.getElementById('checkBtn').classList.add('hidden');
+                if (currentIndex < questionsData.length - 1) {
+                    document.getElementById('nextBtn').classList.remove('hidden');
+                } else {
+                    showFeedback(`🏆 恭喜你完成了全部 60 題大挑戰！總得分：${score} 分！`, 'success');
+                }
+            } else {
+                playSound('error');
+                showFeedback('🤔 順序好像有點不對喔，按「朗讀我的句子」聽聽看再調整吧！', 'error');
+                triggerShake();
+            }
+        }
+
+        // 切換詞性底色輔助開關
+        function togglePosHelper() {
+            posHelperEnabled = !posHelperEnabled;
+            const toggleBtn = document.getElementById('posToggleBtn');
+            const toggleKnob = document.getElementById('posToggleKnob');
+            const toggleLabel = document.getElementById('posToggleLabel');
+            const legend = document.getElementById('posLegend');
+
+            if (posHelperEnabled) {
+                toggleBtn.classList.replace('bg-slate-300', 'bg-indigo-600');
+                toggleKnob.classList.replace('translate-x-1', 'translate-x-6');
+                toggleLabel.textContent = '開啟';
+                toggleLabel.className = 'text-xs font-black text-indigo-700';
+                legend.classList.remove('hidden');
+            } else {
+                toggleBtn.classList.replace('bg-indigo-600', 'bg-slate-300');
+                toggleKnob.classList.replace('translate-x-6', 'translate-x-1');
+                toggleLabel.textContent = '關閉';
+                toggleLabel.className = 'text-xs font-bold text-slate-500';
+                legend.classList.add('hidden');
+            }
+            playSound('click');
+            renderZones();
+        }
+
+        // 顯示回饋訊息
+        function showFeedback(msg, type) {
+            const box = document.getElementById('feedbackBox');
+            box.textContent = msg;
+            box.classList.remove('opacity-0', 'bg-emerald-100', 'text-emerald-800', 'bg-rose-100', 'text-rose-800', 'bg-amber-100', 'text-amber-800', 'bg-sky-100', 'text-sky-800');
+            
+            if (type === 'success') {
+                box.classList.add('bg-emerald-100', 'text-emerald-800');
+            } else if (type === 'error') {
+                box.classList.add('bg-rose-100', 'text-rose-800');
+            } else if (type === 'warning') {
+                box.classList.add('bg-amber-100', 'text-amber-800');
+            } else {
+                box.classList.add('bg-sky-100', 'text-sky-800');
+            }
+        }
+
+        function hideFeedback() {
+            document.getElementById('feedbackBox').classList.add('opacity-0');
+        }
+
+        function triggerShake() {
+            const zone = document.getElementById('answerZone');
+            zone.classList.add('animate-shake');
+            setTimeout(() => zone.classList.remove('animate-shake'), 400);
+        }
+
+        // 題目導覽控制
+        function prevQuestion() {
+            if (currentIndex > 0) loadQuestion(currentIndex - 1);
+        }
+        function nextQuestion() {
+            if (currentIndex < questionsData.length - 1) loadQuestion(currentIndex + 1);
+        }
+        function skipQuestion() {
+            if (currentIndex < questionsData.length - 1) {
+                loadQuestion(currentIndex + 1);
+            } else {
+                loadQuestion(0);
+            }
+        }
+        function jumpToLevel(startIndex) {
+            loadQuestion(startIndex);
+        }
+
+        // 題目總覽 Modal 控制
+        function openQuestionModal() {
+            const grid1 = document.getElementById('gridLevel1');
+            const grid2 = document.getElementById('gridLevel2');
+            const grid3 = document.getElementById('gridLevel3');
+            grid1.innerHTML = '';
+            grid2.innerHTML = '';
+            grid3.innerHTML = '';
+
+            let l1Done = 0;
+            let l2Done = 0;
+            let l3Done = 0;
+
+            questionsData.forEach((q, idx) => {
+                const btn = document.createElement('button');
+                const isDone = completedSet.has(q.id);
+                if (isDone) {
+                    if (q.level === 1) l1Done++;
+                    else if (q.level === 2) l2Done++;
+                    else l3Done++;
+                }
+                const isCurrent = idx === currentIndex;
+                
+                let style = "py-2 rounded-xl font-black text-sm border-2 transition ";
+                if (isCurrent) {
+                    style += "bg-amber-400 border-amber-500 text-white scale-105 shadow";
+                } else if (isDone) {
+                    style += "bg-emerald-100 border-emerald-400 text-emerald-800";
+                } else {
+                    style += "bg-slate-50 border-slate-200 text-slate-600 hover:bg-sky-50";
+                }
+
+                btn.className = style;
+                btn.textContent = q.id;
+                btn.onclick = () => {
+                    loadQuestion(idx);
+                    closeQuestionModal();
+                };
+
+                if (q.level === 1) grid1.appendChild(btn);
+                else if (q.level === 2) grid2.appendChild(btn);
+                else grid3.appendChild(btn);
+            });
+
+            document.getElementById('level1Stats').textContent = `完成：${l1Done}/25`;
+            document.getElementById('level2Stats').textContent = `完成：${l2Done}/25`;
+            document.getElementById('level3Stats').textContent = `完成：${l3Done}/10`;
+
+            const modal = document.getElementById('questionModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeQuestionModal() {
+            const modal = document.getElementById('questionModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 頁面載入後讀取進度並啟動第 1 題
+        window.onload = function() {
+            loadProgress();
+            loadQuestion(0);
+        };
+    </script>
+</body>
+</html>
