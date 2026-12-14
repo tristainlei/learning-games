@@ -288,7 +288,7 @@
          * 'punc' : 標點符號
          */
 
-        // 完整 50 題資料庫 (含標準答案順序與允許多重正確答案)
+        // 完整 60 題資料庫 (含標準答案順序與允許多重正確答案)
         const questionsData = [
             // --- 第一部分：基礎篇 (1-25) ---
             { id: 1, level: 1, words: [
@@ -534,7 +534,7 @@
             loadQuestion(0);
         }
 
-        // 切換語音語言 (粵語 / 普通話)
+        // 切換語音語言 (粵語 / 國語)
         function toggleVoiceLang() {
             const btn = document.getElementById('voiceLangBtn');
             if (voiceLang === 'zh-HK') {
@@ -547,16 +547,43 @@
             playSound('click');
         }
 
-        // 語音朗讀功能
+        // 語音朗讀功能（針對手機 Safari / Chrome 優化版）
         function speakText(text) {
             if (!('speechSynthesis' in window)) return;
             window.speechSynthesis.cancel();
+            
             // 移除標點符號讓朗讀更自然，保留逗號作停頓
             const cleanText = text.replace(/[。？]/g, '');
             const utterance = new SpeechSynthesisUtterance(cleanText);
-            utterance.lang = voiceLang;
             utterance.rate = 0.85; // 適合低年級的清晰語速
+
+            // 取得手機系統內建的所有語音包，做智慧匹配與備援
+            const voices = window.speechSynthesis.getVoices();
+            if (voices.length > 0) {
+                // 1. 優先尋找完全符合的語言 (zh-HK 或 zh-TW)
+                let matchedVoice = voices.find(v => v.lang.toLowerCase() === voiceLang.toLowerCase());
+                // 2. 若手機沒裝粵語包，自動備援尋找任何中文語音 (zh-TW / zh-CN / zh)
+                if (!matchedVoice) {
+                    matchedVoice = voices.find(v => v.lang.toLowerCase().startsWith('zh'));
+                }
+                if (matchedVoice) {
+                    utterance.voice = matchedVoice;
+                    utterance.lang = matchedVoice.lang;
+                } else {
+                    utterance.lang = voiceLang;
+                }
+            } else {
+                utterance.lang = voiceLang;
+            }
+
             window.speechSynthesis.speak(utterance);
+        }
+
+        // 預先載入手機語音列表（解決部分手機初次點擊無聲的問題）
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => {
+                window.speechSynthesis.getVoices();
+            };
         }
 
         function speakCurrentAnswer() {
