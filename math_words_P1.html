@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小一數學應用題大挑戰</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Noto Sans TC 字體，確保中文顯示清晰圓潤 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #FEF3C7 0%, #E0F2FE 50%, #FCE7F3 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* 可愛果凍按鈕與卡片效果 */
+        .option-card {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 #CBD5E1;
+        }
+        .option-card:hover:not(:disabled) {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 0 #94A3B8;
+        }
+        .option-card:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 3px 0 #94A3B8;
+        }
+
+        .option-correct {
+            border-color: #22C55E !important;
+            background-color: #DCFCE7 !important;
+            box-shadow: 0 6px 0 #16A34A !important;
+            animation: bouncePop 0.5s ease;
+        }
+
+        .option-wrong {
+            border-color: #EF4444 !important;
+            background-color: #FEE2E2 !important;
+            box-shadow: 0 6px 0 #DC2626 !important;
+            animation: shake 0.4s ease;
+        }
+
+        .btn-3d {
+            transition: all 0.15s ease;
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+        }
+
+        @keyframes bouncePop {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.06); }
+            70% { transform: scale(0.97); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            50% { transform: translateX(8px); }
+            75% { transform: translateX(-6px); }
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .floating {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
+
+        /* 彩帶畫布 */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-6">
+
+    <!-- 慶祝彩帶画布 -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- 主容器 -->
+    <div id="app" class="w-full max-w-4xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-amber-300 overflow-hidden relative">
+
+        <!-- ==================== 1. 開始畫面 ==================== -->
+        <div id="start-screen" class="p-6 sm:p-12 text-center flex flex-col items-center">
+            <div class="inline-block bg-amber-100 text-amber-800 font-bold px-4 py-1.5 rounded-full text-sm sm:text-base mb-4 border-2 border-amber-300">
+                🌟 小一數學互動練習 🌟
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-black text-slate-800 tracking-wide mb-4 leading-tight">
+                小一數學應用題<span class="text-amber-500">理解大挑戰</span>
+            </h1>
+            <p class="text-slate-600 text-base sm:text-xl max-w-xl mb-8 leading-relaxed">
+                仔細讀一讀、想一想應用題，找出題目真正問什麼，然後點選正確的圖片卡吧！一共有 <span class="font-bold text-pink-600">15 題</span> 等你來闖關！
+            </p>
+
+            <!-- 裝飾性可愛圖示列 -->
+            <div class="flex gap-4 sm:gap-8 mb-8 floating text-4xl sm:text-5xl">
+                <span>🍬</span>
+                <span>🪙</span>
+                <span>🎈</span>
+                <span>🍰</span>
+                <span>🐠</span>
+            </div>
+
+            <button onclick="startGame()" class="btn-3d bg-gradient-to-b from-emerald-400 to-emerald-500 hover:from-emerald-500 hover:to-emerald-600 text-white font-black text-xl sm:text-2xl px-10 py-4 rounded-2xl shadow-[0_6px_0_#059669] cursor-pointer flex items-center gap-3">
+                <span>🚀 開始挑戰！</span>
+            </button>
+        </div>
+
+        <!-- ==================== 2. 遊戲主畫面 ==================== -->
+        <div id="game-screen" class="hidden flex flex-col">
+            <!-- 頂部狀態列 -->
+            <div class="bg-amber-100/80 px-4 sm:px-6 py-3 sm:py-4 border-b-2 border-amber-200 flex flex-wrap items-center justify-between gap-2 relative">
+                <!-- 左側：可點擊選題的進度按鈕 -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <button onclick="toggleQuestionMenu()" class="bg-white hover:bg-amber-50 px-3 sm:px-4 py-1.5 rounded-xl font-black text-amber-700 border-2 border-amber-300 text-sm sm:text-base flex items-center gap-1.5 cursor-pointer shadow-sm transition">
+                        <span>第 <span id="q-current" class="text-lg sm:text-xl text-pink-600">1</span> / 15 題</span>
+                        <span class="text-xs bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded-md">選題 ▼</span>
+                    </button>
+
+                    <button onclick="speakQuestion()" title="再聽一次題目" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-bold px-3 py-1.5 rounded-xl shadow-[0_4px_0_#0284C7] flex items-center gap-1.5 text-sm sm:text-base cursor-pointer">
+                        <span>🗣️</span>
+                        <span class="hidden sm:inline">讀題目</span>
+                    </button>
+                </div>
+
+                <!-- 進度條 -->
+                <div class="hidden md:block flex-1 max-w-xs mx-4">
+                    <div class="w-full bg-white rounded-full h-3.5 border border-amber-300 overflow-hidden">
+                        <div id="progress-bar" class="bg-gradient-to-r from-amber-400 to-pink-500 h-full transition-all duration-300" style="width: 6.6%"></div>
+                    </div>
+                </div>
+
+                <!-- 星星得分 -->
+                <div class="bg-white px-3.5 py-1.5 rounded-xl font-black text-amber-600 border-2 border-amber-300 flex items-center gap-1.5 text-sm sm:text-base">
+                    <span>⭐</span>
+                    <span id="score-display">0</span>
+                </div>
+
+                <!-- 自由選題下拉面板 -->
+                <div id="question-menu" class="hidden absolute top-full left-3 sm:left-6 mt-2 bg-white border-4 border-amber-300 rounded-2xl shadow-2xl p-4 z-40 w-72 sm:w-80">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+                        <span class="font-black text-slate-700 text-base">🎯 選擇題目跳轉</span>
+                        <button onclick="toggleQuestionMenu()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2 cursor-pointer">✕</button>
+                    </div>
+                    <div id="question-grid" class="grid grid-cols-5 gap-2">
+                        <!-- 由 JS 動態生成 1~15 題按鈕 -->
+                    </div>
+                    <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-center gap-3 text-xs text-slate-500 font-bold">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>目前</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>答對</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span>答錯</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 題目敘述區 -->
+            <div class="p-5 sm:p-8 bg-gradient-to-b from-white to-slate-50">
+                <div class="bg-blue-50/90 border-2 border-blue-200 rounded-2xl p-4 sm:p-6 mb-4 shadow-sm">
+                    <p id="story-text" class="text-lg sm:text-2xl font-bold text-slate-700 leading-relaxed mb-3">
+                        題目載入中...
+                    </p>
+                    <div class="bg-amber-100 border-l-4 border-amber-500 px-3 sm:px-4 py-2.5 rounded-r-xl flex items-center justify-between flex-wrap gap-2">
+                        <p id="question-text" class="text-lg sm:text-2xl font-black text-amber-900">
+                            問題：...
+                        </p>
+                        <button onclick="toggleCountHint()" id="hint-btn" class="text-xs sm:text-sm bg-white hover:bg-amber-50 text-amber-700 font-bold px-3 py-1.5 rounded-lg border border-amber-300 shadow-sm cursor-pointer">
+                            🔍 顯示數量提示
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 選項卡片區 (A, B, C) -->
+                <div id="options-container" class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mt-4">
+                    <!-- 動態生成選項 -->
+                </div>
+
+                <!-- 回饋與解析提示區 -->
+                <div id="feedback-box" class="hidden mt-6 p-4 sm:p-5 rounded-2xl border-2 flex flex-col sm:flex-row items-center justify-between gap-4 transition-all">
+                    <div class="flex items-center gap-3 text-center sm:text-left">
+                        <span id="feedback-icon" class="text-4xl">🎉</span>
+                        <div>
+                            <h3 id="feedback-title" class="text-xl font-black">答對了！你真棒！</h3>
+                            <p id="feedback-desc" class="text-sm sm:text-base font-medium mt-0.5">解析說明</p>
+                        </div>
+                    </div>
+                    <button id="next-btn" onclick="nextQuestion()" class="btn-3d shrink-0 bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-white font-black text-lg px-7 py-3 rounded-xl shadow-[0_5px_0_#D97706] cursor-pointer">
+                        下一題 ➡️
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 3. 結算畫面 ==================== -->
+        <div id="result-screen" class="hidden p-8 sm:p-12 text-center flex flex-col items-center">
+            <div class="text-6xl sm:text-7xl mb-4 animate-bounce">🏆</div>
+            <h2 class="text-3xl sm:text-4xl font-black text-slate-800 mb-2">太厲害了！全部完成！</h2>
+            <p id="result-comment" class="text-lg sm:text-xl text-slate-600 font-bold mb-6">你已經成功挑戰了所有應用題！</p>
+
+            <div class="bg-amber-50 border-4 border-amber-300 rounded-3xl px-8 py-6 mb-8 w-full max-w-md">
+                <div class="text-slate-500 font-bold text-base mb-1">你的總得分</div>
+                <div class="text-5xl sm:text-6xl font-black text-amber-500 mb-2">
+                    <span id="final-score">15</span> <span class="text-2xl text-slate-400">/ 15</span>
+                </div>
+                <div id="star-rating" class="text-3xl tracking-widest">⭐⭐⭐⭐⭐</div>
+            </div>
+
+            <button onclick="restartGame()" class="btn-3d bg-gradient-to-b from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-black text-xl px-10 py-4 rounded-2xl shadow-[0_6px_0_#BE123C] cursor-pointer">
+                🔄 再玩一次
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 題庫資料 (將原本最後一句改為問題，並提供算式詳解)
+        // ==========================================
+        const questionsData = [
+            {
+                id: 1,
+                story: "信信昨天吃了 5 粒糖果，今天吃了 2 粒糖果。",
+                question: "信信一共吃了多少粒糖果？",
+                options: [
+                    { label: "A", type: "candy", count: 7 },
+                    { label: "B", type: "candy", count: 5 },
+                    { label: "C", type: "candy", count: 2 }
+                ],
+                answer: "A",
+                explanation: "昨天吃了 5 粒，今天吃了 2 粒，5 + 2 = 7，信信一共吃了 7 粒糖果！"
+            },
+            {
+                id: 2,
+                story: "哥哥原有 15 元，買了一個 8 元的筆盒。",
+                question: "哥哥剩下多少元？",
+                options: [
+                    { label: "A", type: "coins", coins: [10, 5], totalText: "15元" },
+                    { label: "B", type: "coins", coins: [5, 2, 1], totalText: "8元" },
+                    { label: "C", type: "coins", coins: [5, 2], totalText: "7元" }
+                ],
+                answer: "C",
+                explanation: "哥哥原有 15 元，用了 8 元買筆盒，15 - 8 = 7，剩下 7 元（5元 + 2元）！"
+            },
+            {
+                id: 3,
+                story: "姐姐今年 10 歲，妹妹比姐姐小 3 歲。",
+                question: "妹妹今年多少歲？",
+                options: [
+                    { label: "A", type: "balloon", value: "3", color: "#F59E0B" },
+                    { label: "B", type: "balloon", value: "10", color: "#EC4899" },
+                    { label: "C", type: "balloon", value: "7", color: "#3B82F6" }
+                ],
+                answer: "C",
+                explanation: "姐姐 10 歲，妹妹比姐姐小 3 歲，10 - 3 = 7，所以妹妹今年 7 歲！"
+            },
+            {
+                id: 4,
+                story: "蛋糕店早上賣了 9 個蛋糕，下午賣了 3 個蛋糕。",
+                question: "蛋糕店一共賣了多少個蛋糕？",
+                options: [
+                    { label: "A", type: "swissroll", count: 3 },
+                    { label: "B", type: "swissroll", count: 9 },
+                    { label: "C", type: "swissroll", count: 12 }
+                ],
+                answer: "C",
+                explanation: "早上賣了 9 個，下午賣了 3 個，9 + 3 = 12，一共賣了 12 個蛋糕！"
+            },
+            {
+                id: 5,
+                story: "弟弟摺了 10 隻紙飛機，飛走了 4 隻。",
+                question: "弟弟剩下紙飛機多少隻？",
+                options: [
+                    { label: "A", type: "plane", count: 4 },
+                    { label: "B", type: "plane", count: 6 },
+                    { label: "C", type: "plane", count: 10 }
+                ],
+                answer: "B",
+                explanation: "原有 10 隻紙飛機，飛走了 4 隻，10 - 4 = 6，剩下 6 隻紙飛機！"
+            },
+            {
+                id: 6,
+                story: "魚缸內原有 4 條金魚，媽媽再買了 5 條。",
+                question: "魚缸內共有多少條金魚？",
+                options: [
+                    { label: "A", type: "fish", count: 5 },
+                    { label: "B", type: "fish", count: 9 },
+                    { label: "C", type: "fish", count: 4 }
+                ],
+                answer: "B",
+                explanation: "魚缸內原有 4 條，再買了 5 條，4 + 5 = 9，共有 9 條金魚！"
+            },
+            {
+                id: 7,
+                story: "車上原有 10 人，到目的地後剩下 2 人。",
+                question: "一共有多少人下了車？",
+                options: [
+                    { label: "A", type: "people", count: 10 },
+                    { label: "B", type: "people", count: 2 },
+                    { label: "C", type: "people", count: 8 }
+                ],
+                answer: "C",
+                explanation: "車上原有 10 人，最後剩下 2 人，10 - 2 = 8，所以有 8 人下了車！"
+            },
+            {
+                id: 8,
+                story: "一盒雞蛋有 12 隻，打破了 5 隻。",
+                question: "還餘下多少隻雞蛋？",
+                options: [
+                    { label: "A", type: "egg", count: 7 },
+                    { label: "B", type: "egg", count: 5 },
+                    { label: "C", type: "egg", count: 12 }
+                ],
+                answer: "A",
+                explanation: "一盒有 12 隻雞蛋，打破了 5 隻，12 - 5 = 7，還餘下 7 隻雞蛋！"
+            },
+            {
+                id: 9,
+                story: "漢堡包一個 12 元，哥哥現在有 10 元。",
+                question: "哥哥還欠多少元才夠買漢堡包？",
+                options: [
+                    { label: "A", type: "coins", coins: [10, 2], totalText: "12元" },
+                    { label: "B", type: "coins", coins: [2], totalText: "2元" },
+                    { label: "C", type: "coins", coins: [10], totalText: "10元" }
+                ],
+                answer: "B",
+                explanation: "漢堡包要 12 元，哥哥有 10 元，12 - 10 = 2，還欠 2 元！"
+            },
+            {
+                id: 10,
+                story: "一包波子有 12 粒，妹妹取去 11 粒。",
+                question: "剩下波子多少粒？",
+                options: [
+                    { label: "A", type: "marble", count: 12 },
+                    { label: "B", type: "marble", count: 1 },
+                    { label: "C", type: "marble", count: 11 }
+                ],
+                answer: "B",
+                explanation: "原有 12 粒波子，取去了 11 粒，12 - 11 = 1，只剩下 1 粒波子！"
+            },
+            {
+                id: 11,
+                story: "枱上有 8 杯水，弟弟喝了 2 杯。",
+                question: "枱上剩下多少杯水？",
+                options: [
+                    { label: "A", type: "water", count: 2 },
+                    { label: "B", type: "water", count: 6 },
+                    { label: "C", type: "water", count: 8 }
+                ],
+                answer: "B",
+                explanation: "原有 8 杯水，喝了 2 杯，8 - 2 = 6，剩下 6 杯水！"
+            },
+            {
+                id: 12,
+                story: "姐姐有 7 張貼紙，比妹妹少 4 張。",
+                question: "妹妹有多少張貼紙？",
+                options: [
+                    { label: "A", type: "sticker", count: 8 },
+                    { label: "B", type: "sticker", count: 11 },
+                    { label: "C", type: "sticker", count: 4 }
+                ],
+                answer: "B",
+                explanation: "姐姐有 7 張，比妹妹少 4 張，代表妹妹比姐姐多 4 張，7 + 4 = 11 張貼紙！"
+            },
+            {
+                id: 13,
+                story: "哥哥有 20 元，他用了 15 元買了一個筆盒。",
+                question: "哥哥剩下多少錢？",
+                options: [
+                    { label: "A", type: "coins", coins: [5], totalText: "5元" },
+                    { label: "B", type: "coins", coins: [10, 10], totalText: "20元" },
+                    { label: "C", type: "coins", coins: [10, 5], totalText: "15元" }
+                ],
+                answer: "A",
+                explanation: "哥哥原有 20 元，用了 15 元，20 - 15 = 5，剩下 5 元！"
+            },
+            {
+                id: 14,
+                story: "一盒餅乾有 12 塊，妹妹吃了 4 塊。",
+                question: "還餘下多少塊餅乾？",
+                options: [
+                    { label: "A", type: "cookie", count: 4 },
+                    { label: "B", type: "cookie", count: 8 },
+                    { label: "C", type: "cookie", count: 12 }
+                ],
+                answer: "B",
+                explanation: "一盒有 12 塊餅乾，吃了 4 塊，12 - 4 = 8，還餘下 8 塊餅乾！"
+            },
+            {
+                id: 15,
+                story: "信信在英文考試中得 90 分，比天天高 10 分。",
+                question: "天天在英文考試中得多少分？",
+                options: [
+                    { label: "A", type: "number", value: "90", color: "#EF4444" },
+                    { label: "B", type: "number", value: "80", color: "#10B981" },
+                    { label: "C", type: "number", value: "10", color: "#6366F1" }
+                ],
+                answer: "B",
+                explanation: "信信得 90 分，比天天高 10 分，代表天天比信信少 10 分，90 - 10 = 80 分！"
+            }
+        ];
+
+        // ==========================================
+        // 2. 遊戲狀態變數
+        // ==========================================
+        let currentIdx = 0;
+        let score = 0;
+        let answered = false;
+        let showCountHint = false;
+        // 紀錄每題作答狀態: null (未答), 'correct' (答對), 'wrong' (答錯)
+        let questionStatus = new Array(questionsData.length).fill(null);
+
+        // ==========================================
+        // 3. 音效與語音朗讀模組 (Web Audio + SpeechSynthesis)
+        // ==========================================
+        let audioCtx = null;
+
+        function initAudio() {
+            try {
+                if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {
+                console.warn('AudioContext init skipped:', e);
+            }
+        }
+
+        function playTone(type) {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'correct') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // C5
+                    osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+                    osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                } else if (type === 'wrong') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.linearRampToValueAtTime(210, now + 0.25);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'click') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                }
+            } catch (e) {
+                console.warn('Sound playback skipped:', e);
+            }
+        }
+
+        function speakQuestion() {
+            try {
+                if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+                window.speechSynthesis.cancel();
+                const q = questionsData[currentIdx];
+                if (!q) return;
+                const textToSpeak = `${q.story} 問題：${q.question}`;
+                const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                utterance.lang = 'zh-HK';
+                utterance.rate = 0.88;
+                utterance.pitch = 1.05;
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                console.warn('Speech synthesis skipped:', e);
+            }
+        }
+
+        // ==========================================
+        // 4. SVG 圖案生成器 (忠實還原 PDF 物件視覺)
+        // ==========================================
+        function renderItemSVG(type, index) {
+            switch (type) {
+                case 'candy':
+                    return `
+                    <svg class="w-11 h-11 sm:w-12 sm:h-12 transform -rotate-12 drop-shadow-sm" viewBox="0 0 64 64">
+                        <polygon points="8,18 22,28 22,36 8,46 12,32" fill="#9333EA"/>
+                        <polygon points="56,18 42,28 42,36 56,46 52,32" fill="#9333EA"/>
+                        <ellipse cx="32" cy="32" rx="16" ry="13" fill="#A855F7"/>
+                        <circle cx="26" cy="28" r="3.5" fill="#FACC15"/>
+                        <circle cx="38" cy="27" r="3" fill="#FACC15"/>
+                        <circle cx="32" cy="37" r="4" fill="#FACC15"/>
+                    </svg>`;
+                case 'swissroll':
+                    return `
+                    <svg class="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm" viewBox="0 0 64 64">
+                        <rect x="18" y="14" width="32" height="32" rx="14" fill="#D97706"/>
+                        <circle cx="24" cy="32" r="16" fill="#FDE68A" stroke="#92400E" stroke-width="3"/>
+                        <path d="M24,32 m-2,0 a2,2 0 1,0 4,0 a5,5 0 1,0 -10,0 a9,9 0 1,0 18,0" fill="none" stroke="#92400E" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>`;
+                case 'plane':
+                    return `
+                    <svg class="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm" viewBox="0 0 64 64">
+                        <polygon points="8,30 56,12 36,52 28,36" fill="#F1F5F9" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/>
+                        <polygon points="28,36 56,12 32,42" fill="#CBD5E1" stroke="#334155" stroke-width="2" stroke-linejoin="round"/>
+                        <polygon points="28,36 32,48 36,40" fill="#94A3B8" stroke="#334155" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>`;
+                case 'fish':
+                    return `
+                    <svg class="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm" viewBox="0 0 64 64">
+                        <polygon points="44,32 58,20 55,32 58,44" fill="#EA580C"/>
+                        <path d="M24,18 Q32,10 38,20 Z" fill="#EA580C"/>
+                        <ellipse cx="28" cy="32" rx="18" ry="12" fill="#F97316"/>
+                        <path d="M10,32 Q16,22 22,22 L22,42 Q16,42 10,32 Z" fill="#FDE047"/>
+                        <circle cx="16" cy="29" r="2" fill="#1E293B"/>
+                    </svg>`;
+                case 'people':
+                    const hairColors = ['#334155', '#92400E', '#1E293B', '#B45309', '#DC2626', '#F59E0B'];
+                    const shirtColors = ['#EF4444', '#3B82F6', '#FACC15', '#10B981', '#8B5CF6', '#EC4899'];
+                    const hc = hairColors[index % hairColors.length];
+                    const sc = shirtColors[index % shirtColors.length];
+                    return `
+                    <svg class="w-10 h-10 sm:w-11 sm:h-11 drop-shadow-sm" viewBox="0 0 64 64">
+                        <path d="M14,56 C14,42 50,42 50,56 Z" fill="${sc}"/>
+                        <circle cx="32" cy="28" r="13" fill="#FDBA74"/>
+                        <path d="M19,26 C19,14 45,14 45,26 C42,20 22,20 19,26 Z" fill="${hc}"/>
+                        <circle cx="28" cy="28" r="1.8" fill="#1E293B"/>
+                        <circle cx="36" cy="28" r="1.8" fill="#1E293B"/>
+                        <path d="M29,33 Q32,36 35,33" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>`;
+                case 'egg':
+                    return `
+                    <svg class="w-11 h-11 sm:w-12 sm:h-12 drop-shadow-sm" viewBox="0 0 64 64">
+                        <path d="M10,34 C10,20 26,18 28,26 L22,30 L27,34 L21,39 L28,44 C22,50 10,46 10,34 Z" fill="#D97706"/>
+                        <path d="M54,32 C54,18 38,16 36,24 L42,28 L37,32 L43,37 L36,42 C42,48 54,44 54,32 Z" fill="#F59E0B"/>
+                        <ellipse cx="18" cy="30" rx="5" ry="7" fill="#FEF3C7" opacity="0.6"/>
+                    </svg>`;
+                case 'marble':
+                    const mColors = [
+                        ['#EF4444', '#22C55E'],
+                        ['#3B82F6', '#EC4899'],
+                        ['#A855F7', '#FACC15'],
+                        ['#10B981', '#F97316']
+                    ];
+                    const [c1, c2] = mColors[index % mColors.length];
+                    return `
+                    <svg class="w-10 h-10 sm:w-11 sm:h-11 drop-shadow-sm" viewBox="0 0 64 64">
+                        <circle cx="32" cy="32" r="22" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2"/>
+                        <path d="M22,16 Q36,32 22,48 Q32,40 34,32 Q32,24 22,16 Z" fill="${c1}"/>
+                        <path d="M38,16 Q26,32 40,48 Q46,36 38,16 Z" fill="${c2}"/>
+                        <ellipse cx="24" cy="22" rx="5" ry="3" transform="rotate(-30 24 22)" fill="#FFFFFF" opacity="0.8"/>
+                    </svg>`;
+                case 'water':
+                    return `
+                    <svg class="w-10 h-11 sm:w-11 sm:h-12 drop-shadow-sm" viewBox="0 0 64 64">
+                        <polygon points="16,12 48,12 44,54 20,54" fill="#E0F2FE" stroke="#7DD3FC" stroke-width="2.5" stroke-linejoin="round"/>
+                        <polygon points="18,26 46,26 44,54 20,54" fill="#38BDF8"/>
+                        <rect x="24" y="32" width="8" height="8" rx="2" fill="#BAE6FD" opacity="0.8"/>
+                        <rect x="33" y="38" width="7" height="7" rx="2" fill="#BAE6FD" opacity="0.8"/>
+                    </svg>`;
+                case 'sticker':
+                    const stickerIcons = ['🍰', '🍔', '🍒', '🍐', '🍩', '🍍', '🍉', '🧁', '🍓', '🍪', '🍎'];
+                    return `<span class="text-3xl sm:text-4xl drop-shadow-sm">${stickerIcons[index % stickerIcons.length]}</span>`;
+                case 'cookie':
+                    return `
+                    <svg class="w-10 h-10 sm:w-11 sm:h-11 drop-shadow-sm" viewBox="0 0 64 64">
+                        <circle cx="32" cy="32" r="22" fill="#F59E0B" stroke="#D97706" stroke-width="2.5"/>
+                        <circle cx="24" cy="24" r="3" fill="#451A03"/>
+                        <circle cx="38" cy="22" r="2.8" fill="#451A03"/>
+                        <circle cx="32" cy="33" r="3.2" fill="#451A03"/>
+                        <circle cx="22" cy="39" r="2.8" fill="#451A03"/>
+                        <circle cx="40" cy="40" r="3" fill="#451A03"/>
+                    </svg>`;
+                default:
+                    return '';
+            }
+        }
+
+        // 繪製香港硬幣 SVG
+        function renderCoinSVG(val) {
+            if (val === 10) {
+                return `
+                <svg class="w-16 h-16 sm:w-20 sm:h-20 drop-shadow" viewBox="0 0 80 80">
+                    <circle cx="40" cy="40" r="36" fill="#D1D5DB" stroke="#6B7280" stroke-width="2.5"/>
+                    <circle cx="40" cy="40" r="24" fill="#FDE047" stroke="#CA8A04" stroke-width="2"/>
+                    <text x="40" y="13" text-anchor="middle" font-size="8" font-weight="bold" fill="#374151">拾 圓</text>
+                    <text x="40" y="48" text-anchor="middle" font-size="24" font-weight="900" fill="#1F2937">10</text>
+                    <text x="40" y="72" text-anchor="middle" font-size="6.5" font-weight="bold" fill="#374151">TEN DOLLARS</text>
+                </svg>`;
+            } else if (val === 5) {
+                return `
+                <svg class="w-16 h-16 sm:w-20 sm:h-20 drop-shadow" viewBox="0 0 80 80">
+                    <circle cx="40" cy="40" r="35" fill="#E5E7EB" stroke="#6B7280" stroke-width="2.5"/>
+                    <circle cx="40" cy="40" r="30" fill="none" stroke="#9CA3AF" stroke-width="1.5"/>
+                    <text x="40" y="18" text-anchor="middle" font-size="9" font-weight="bold" fill="#374151">伍 圓</text>
+                    <text x="40" y="49" text-anchor="middle" font-size="26" font-weight="900" fill="#1F2937">5</text>
+                    <text x="40" y="67" text-anchor="middle" font-size="6.5" font-weight="bold" fill="#374151">FIVE DOLLARS</text>
+                </svg>`;
+            } else if (val === 2) {
+                return `
+                <svg class="w-16 h-16 sm:w-20 sm:h-20 drop-shadow" viewBox="0 0 80 80">
+                    <path d="M40,5 Q48,5 52,11 Q60,10 64,17 Q71,21 70,29 Q76,35 73,43 Q76,51 70,57 Q71,65 64,69 Q60,76 52,75 Q48,81 40,77 Q32,81 28,75 Q20,76 16,69 Q9,65 10,57 Q4,51 7,43 Q4,35 10,29 Q9,21 16,17 Q20,10 28,11 Q32,5 40,5 Z" fill="#E5E7EB" stroke="#6B7280" stroke-width="2.5"/>
+                    <text x="40" y="22" text-anchor="middle" font-size="9" font-weight="bold" fill="#374151">貳 圓</text>
+                    <text x="40" y="51" text-anchor="middle" font-size="25" font-weight="900" fill="#1F2937">2</text>
+                    <text x="40" y="67" text-anchor="middle" font-size="6.5" font-weight="bold" fill="#374151">TWO DOLLARS</text>
+                </svg>`;
+            } else {
+                return `
+                <svg class="w-14 h-14 sm:w-16 sm:h-16 drop-shadow" viewBox="0 0 80 80">
+                    <circle cx="40" cy="40" r="32" fill="#E5E7EB" stroke="#6B7280" stroke-width="2.5"/>
+                    <text x="40" y="20" text-anchor="middle" font-size="9" font-weight="bold" fill="#374151">壹 圓</text>
+                    <text x="40" y="50" text-anchor="middle" font-size="25" font-weight="900" fill="#1F2937">1</text>
+                    <text x="40" y="66" text-anchor="middle" font-size="6.5" font-weight="bold" fill="#374151">ONE DOLLAR</text>
+                </svg>`;
+            }
+        }
+
+        // 繪製氣球數字 SVG (第3題)
+        function renderBalloonSVG(val, color) {
+            return `
+            <div class="flex flex-col items-center justify-center py-2">
+                <div class="relative flex items-center justify-center px-6 py-3 rounded-3xl shadow-md border-4 border-white/60" style="background: radial-gradient(circle at 30% 30%, #ffffff88, ${color});">
+                    <span class="text-5xl sm:text-6xl font-black text-white drop-shadow-[0_3px_2px_rgba(0,0,0,0.3)]">${val}</span>
+                </div>
+                <svg class="w-6 h-8 -mt-1" viewBox="0 0 24 32">
+                    <polygon points="12,0 8,6 16,6" fill="${color}"/>
+                    <path d="M12,6 Q6,16 14,24 T10,32" fill="none" stroke="#94A3B8" stroke-width="2"/>
+                </svg>
+            </div>`;
+        }
+
+        // ==========================================
+        // 5. 遊戲流程與選題控制
+        // ==========================================
+        function startGame() {
+            initAudio();
+            playTone('click');
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            currentIdx = 0;
+            score = 0;
+            questionStatus = new Array(questionsData.length).fill(null);
+            updateScoreUI();
+            renderQuestionGrid();
+            loadQuestion();
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function toggleQuestionMenu() {
+            playTone('click');
+            const menu = document.getElementById('question-menu');
+            renderQuestionGrid();
+            menu.classList.toggle('hidden');
+        }
+
+        function renderQuestionGrid() {
+            const grid = document.getElementById('question-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            questionsData.forEach((q, idx) => {
+                const btn = document.createElement('button');
+                btn.textContent = q.id;
+                let styleClass = 'bg-slate-100 text-slate-700 hover:bg-amber-100 border-slate-200';
+                if (idx === currentIdx) {
+                    styleClass = 'bg-amber-400 text-white border-amber-500 ring-2 ring-amber-300';
+                } else if (questionStatus[idx] === 'correct') {
+                    styleClass = 'bg-emerald-100 text-emerald-800 border-emerald-400';
+                } else if (questionStatus[idx] === 'wrong') {
+                    styleClass = 'bg-rose-100 text-rose-800 border-rose-400';
+                }
+                btn.className = `w-full aspect-square rounded-xl font-black text-base border-2 flex items-center justify-center transition cursor-pointer ${styleClass}`;
+                btn.onclick = () => selectQuestion(idx);
+                grid.appendChild(btn);
+            });
+        }
+
+        function selectQuestion(idx) {
+            playTone('click');
+            currentIdx = idx;
+            document.getElementById('question-menu').classList.add('hidden');
+            loadQuestion();
+        }
+
+        function updateScoreUI() {
+            document.getElementById('score-display').textContent = score;
+        }
+
+        function toggleCountHint() {
+            playTone('click');
+            showCountHint = !showCountHint;
+            const btn = document.getElementById('hint-btn');
+            btn.textContent = showCountHint ? '🙈 隱藏數量提示' : '🔍 顯示數量提示';
+            document.querySelectorAll('.count-badge').forEach(badge => {
+                badge.classList.toggle('hidden', !showCountHint);
+            });
+        }
+
+        function loadQuestion() {
+            answered = false;
+            const q = questionsData[currentIdx];
+
+            // 更新進度條與題號
+            document.getElementById('q-current').textContent = q.id;
+            const progressPercent = ((currentIdx + 1) / questionsData.length) * 100;
+            document.getElementById('progress-bar').style.width = `${progressPercent}%`;
+
+            // 更新題目文字
+            document.getElementById('story-text').textContent = q.story;
+            document.getElementById('question-text').textContent = `問題：${q.question}`;
+
+            // 隱藏回饋區
+            const feedbackBox = document.getElementById('feedback-box');
+            feedbackBox.classList.add('hidden');
+
+            // 渲染選項卡片
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+
+            q.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-card bg-white border-4 border-slate-200 rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between min-h-[175px] sm:min-h-[210px] relative cursor-pointer text-left';
+                btn.dataset.label = opt.label;
+                btn.onclick = () => checkAnswer(opt.label, btn);
+
+                // 左上角選項英文字母徽章 (A / B / C)
+                const headerHTML = `
+                    <div class="w-full flex items-center justify-between mb-2">
+                        <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-amber-400 text-white font-black text-xl flex items-center justify-center shadow-sm">
+                            ${opt.label}
+                        </span>
+                        <span class="count-badge ${showCountHint ? '' : 'hidden'} bg-slate-100 text-slate-600 font-bold text-xs px-2.5 py-1 rounded-full border border-slate-300">
+                            ${getOptionHintText(opt)}
+                        </span>
+                    </div>
+                `;
+
+                // 中央視覺物件區
+                let visualHTML = '';
+                if (opt.type === 'coins') {
+                    visualHTML = `<div class="flex flex-wrap items-center justify-center gap-2 my-auto py-2">
+                        ${opt.coins.map(c => renderCoinSVG(c)).join('')}
+                    </div>`;
+                } else if (opt.type === 'balloon') {
+                    visualHTML = `<div class="my-auto">${renderBalloonSVG(opt.value, opt.color)}</div>`;
+                } else if (opt.type === 'number') {
+                    visualHTML = `
+                    <div class="my-auto py-3">
+                        <span class="text-6xl sm:text-7xl font-black tracking-tight" style="color: ${opt.color}; text-shadow: 3px 3px 0px #E2E8F0;">
+                            ${opt.value}
+                        </span>
+                    </div>`;
+                } else {
+                    // 數量型物件 (糖果、瑞士卷、飛機、金魚、人、雞蛋、波子、水杯、貼紙、餅乾)
+                    const cols = opt.count <= 4 ? 'grid-cols-2' : (opt.count <= 9 ? 'grid-cols-3' : 'grid-cols-4');
+                    let items = '';
+                    for (let i = 0; i < opt.count; i++) {
+                        items += `<div class="flex items-center justify-center">${renderItemSVG(opt.type, i)}</div>`;
+                    }
+                    visualHTML = `<div class="grid ${cols} gap-1.5 sm:gap-2 my-auto place-items-center py-1">${items}</div>`;
+                }
+
+                btn.innerHTML = headerHTML + visualHTML;
+                container.appendChild(btn);
+            });
+        }
+
+        function getOptionHintText(opt) {
+            if (opt.type === 'coins') return opt.totalText;
+            if (opt.type === 'balloon') return `${opt.value} 歲`;
+            if (opt.type === 'number') return `${opt.value} 分`;
+            return `共 ${opt.count} 個`;
+        }
+
+        function checkAnswer(selectedLabel, selectedBtn) {
+            if (answered) return;
+            answered = true;
+
+            const q = questionsData[currentIdx];
+            const isCorrect = selectedLabel === q.answer;
+            const allBtns = document.querySelectorAll('#options-container button');
+
+            // 顯示所有選項的數量提示方便對照
+            document.querySelectorAll('.count-badge').forEach(b => b.classList.remove('hidden'));
+
+            allBtns.forEach(btn => {
+                btn.disabled = true;
+                if (btn.dataset.label === q.answer) {
+                    btn.classList.add('option-correct');
+                } else if (btn === selectedBtn && !isCorrect) {
+                    btn.classList.add('option-wrong');
+                }
+            });
+
+            const feedbackBox = document.getElementById('feedback-box');
+            const feedbackIcon = document.getElementById('feedback-icon');
+            const feedbackTitle = document.getElementById('feedback-title');
+            const feedbackDesc = document.getElementById('feedback-desc');
+            const nextBtn = document.getElementById('next-btn');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900');
+
+            if (isCorrect) {
+                if (questionStatus[currentIdx] !== 'correct') {
+                    score++;
+                    updateScoreUI();
+                }
+                questionStatus[currentIdx] = 'correct';
+                playTone('correct');
+                launchConfetti();
+
+                feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+                feedbackIcon.textContent = '🎉';
+                feedbackTitle.textContent = '太棒了！完全正確！';
+                feedbackDesc.textContent = q.explanation;
+            } else {
+                if (questionStatus[currentIdx] !== 'correct') {
+                    questionStatus[currentIdx] = 'wrong';
+                }
+                playTone('wrong');
+
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+                feedbackIcon.textContent = '💡';
+                feedbackTitle.textContent = `再想一想喔！正確答案是 ${q.answer}`;
+                feedbackDesc.textContent = q.explanation;
+            }
+
+            renderQuestionGrid();
+            nextBtn.textContent = currentIdx === questionsData.length - 1 ? '看成績 🏆' : '下一題 ➡️';
+        }
+
+        function nextQuestion() {
+            playTone('click');
+            if ('speechSynthesis' in window) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+
+            if (currentIdx < questionsData.length - 1) {
+                currentIdx++;
+                loadQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        function showResult() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('final-score').textContent = score;
+
+            const starRating = document.getElementById('star-rating');
+            const comment = document.getElementById('result-comment');
+
+            if (score === 15) {
+                starRating.textContent = '⭐⭐⭐⭐⭐';
+                comment.textContent = '滿分小天才！每一題都完全理解！';
+                launchConfetti();
+            } else if (score >= 12) {
+                starRating.textContent = '⭐⭐⭐⭐';
+                comment.textContent = '表現非常優秀！繼續保持喔！';
+                launchConfetti();
+            } else if (score >= 8) {
+                starRating.textContent = '⭐⭐⭐';
+                comment.textContent = '做得很好！多練習幾次會更厲害！';
+            } else {
+                starRating.textContent = '⭐⭐';
+                comment.textContent = '加油！再聽一次題目慢慢想，你一定可以的！';
+            }
+        }
+
+        // ==========================================
+        // 6. 慶祝彩帶粒子特效 (Canvas)
+        // ==========================================
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas ? canvas.getContext('2d') : null;
+        let particles = [];
+        let animationId = null;
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function launchConfetti() {
+            if (!canvas || !ctx) return;
+            const colors = ['#F59E0B', '#10B981', '#3B82F6', '#EC4899', '#8B5CF6'];
+            for (let i = 0; i < 65; i++) {
+                particles.push({
+                    x: canvas.width / 2 + (Math.random() - 0.5) * 200,
+                    y: canvas.height / 2,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 14 - 4,
+                    size: Math.random() * 8 + 5,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12
+                });
+            }
+            if (!animationId) {
+                animateConfetti();
+            }
+        }
+
+        function animateConfetti() {
+            if (!canvas || !ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.45; // 重力
+                p.rotation += p.vRot;
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rotation * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+
+                if (p.y > canvas.height + 20) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            if (particles.length > 0) {
+                animationId = requestAnimationFrame(animateConfetti);
+            } else {
+                animationId = null;
+            }
+        }
+    </script>
+</body>
+</html>
